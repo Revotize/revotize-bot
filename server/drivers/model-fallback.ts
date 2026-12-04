@@ -6,6 +6,10 @@ export function modelList(raw: string | undefined): string[] {
   return [...new Set((raw ?? "").split(",").map((id) => id.trim()).filter(Boolean))];
 }
 
+export function fallbacksFor(chosen: string, allowed: boolean, models: (() => readonly string[]) | undefined): string[] {
+  return allowed && models ? models().filter((id) => id !== chosen) : [];
+}
+
 interface HttpAnswer {
   ok: boolean;
   status: number;

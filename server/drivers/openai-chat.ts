@@ -24,7 +24,7 @@ import { TextCallHoldback, textToolCalls } from "./chat-text-tool-calls.ts";
 import { createModelRoutes, isOpenAIAddress, ModelRouteRefused, noRouteLeft, readResponsesStream, responsesRequest, routeRefusal, selectedReasoningEffort, type ModelRoute, type ResponseItem } from "./openai-responses.ts";
 import { appendNative } from "./native.ts";
 import { classifyError, computeBackoff, interruptibleDelay, RETRY_MAX_ATTEMPTS } from "./retry.ts";
-import { sendWithFallback } from "./model-fallback.ts";
+import { fallbacksFor, sendWithFallback } from "./model-fallback.ts";
 import { plainFailure } from "./engine-errors.ts";
 import { noticeFailure } from "../chat-notices.ts";
 import { toolFailureMessage } from "./tool-failure.ts";
@@ -131,8 +131,7 @@ interface RuntimeOptions<Config> {
   /** A model on this machine or network: read a tool call it wrote as text, stop it repeating itself, and send it back
    * to fix a failed call instead of ending the turn on it. */
   localModel?: boolean;
-  /** Models a chat-completions request goes to, in order, when the chosen one answers 404, 429 or 5xx before the turn
-   * has shown any output. */
+  /** Chat-completions models tried in order when the chosen one answers 404, 429 or 5xx before the turn shows output. */
   fallbackModels?: () => readonly string[];
 }
 const usageFrom = (usage: CompletionJson["usage"]): Usage | null => {
@@ -261,9 +260,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
         body,
         signal: activeSignal,
       });
-      const fallbacks = route === "responses" || !fallback ? [] : options.fallbackModels?.().filter((id) => id !== model) ?? [];
-      const { response } = await sendWithFallback(served, fallbacks, (name, attempt) => post(payload = attempt ? payloadFor(name, name) : payload),
-        (line) => console.warn(`${options.driverKind}: ${line}`));
+      const { response } = await sendWithFallback(served, fallbacksFor(model, route !== "responses" && fallback, options.fallbackModels), (name, attempt) => post(payload = attempt ? payloadFor(name, name) : payload), (line) => console.warn(`${options.driverKind}: ${line}`));
       const failure = (status: number, body: string): Error => {
         const plain = options.plainRefusal?.(status, body); if (plain) return new Error(plain);
         const message = `${options.httpErrorLabel} HTTP ${status}${body ? `: ${httpErrorDetail(body)}` : ""}`;
@@ -608,8 +605,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
             const delta = deltas.feed.bind(deltas);
             try {
               completion = await complete(messages, model, true, abort.signal, (text, streamKind) => {
-                streamed = true;
-                turnShownOutput = true;
+                streamed = turnShownOutput = true;
                 if (streamKind === "assistant_text") answerStreamed = true;
                 const shown = holdback && streamKind === "assistant_text" ? holdback.feed(text) : text;
                 if (shown) delta(shown, streamKind);

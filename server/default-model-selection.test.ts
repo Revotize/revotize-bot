@@ -127,6 +127,12 @@ describe("new bot default model selection", () => {
       .toEqual({ instanceId: "claude", model: "claude-default" });
     expect(selectDefaultModelSelection([claude, compat], { instanceId: "claude", model: "claude-default" }, { preferredEngine: "openai-compat" }))
       .toEqual({ instanceId: "claude", model: "claude-default" });
+    vi.stubEnv("OMB_DEFAULT_ENGINE", " openai-compat ");
+    try {
+      expect(selectDefaultModelSelection([claude, compat])).toEqual({ instanceId: "openaiCompat", model: "vendor/chosen" });
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("treats a fully empty saved default as unset, but keeps incomplete choices intentional", () => {

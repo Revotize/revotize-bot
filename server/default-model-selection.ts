@@ -17,8 +17,8 @@ export interface DefaultSelectionContext {
   refusal?: (instance: SelectableInstance) => string | undefined;
   /** What this AI's test message showed: true it answered, false it didn't, undefined not tested (server/tested-ai.ts). */
   answered?: (instance: SelectableInstance) => boolean | undefined;
-  /** OMB_DEFAULT_ENGINE: an instance id or driver kind the operator wants new bots on. It leads the ranking whenever it is
-   * ready; a saved choice still wins. */
+  /** An instance id or driver kind the operator wants new bots on, OMB_DEFAULT_ENGINE when not given. It leads the
+   * ranking whenever it is ready; a saved choice still wins. */
   preferredEngine?: string;
 }
 
@@ -60,7 +60,8 @@ const defaultModel = (instance: SelectableInstance) => instance.models.default.t
   ? instance.models.default
   : instance.models.options.find((model) => model.id.trim())?.id ?? "";
 
-function operatorPick(ready: readonly SelectableInstance[], engine: string | undefined): SelectableInstance | undefined {
+function operatorPick(ready: readonly SelectableInstance[], chosen: string | undefined): SelectableInstance | undefined {
+  const engine = chosen ?? process.env.OMB_DEFAULT_ENGINE?.trim();
   if (!engine) return undefined;
   return ready.find((instance) => instance.instanceId === engine) ?? ready.find((instance) => instance.driverKind === engine);
 }

@@ -7,6 +7,7 @@ import { isGlmOrigin } from "../../shared/glm-provider.ts";
 import { lmStudioV1Catalog } from "./local-inject.ts";
 import { isContextName, isOllama, pickedName, serveWithWindow } from "./ollama-context.ts";
 import { isOllamaServer, OLLAMA_PLACEHOLDER_KEY, ollamaOrigin, ollamaUnavailable, onOllamaPort, probeOllama, thinkingEffort, type OllamaModel, type OllamaStatus } from "./ollama.ts";
+import { modelList } from "./model-fallback.ts";
 import { createOpenAIChatRuntime } from "./openai-chat.ts";
 import { decodeCustomHeaders, type OpenAICompatCustomHeadersConfig } from "./openai-compat-headers.ts";
 import { decodeReasoningEfforts, reasoningBody, reasoningCatalog, reasoningChoices, rememberReasoning, waitForCatalog, type ReasoningChoices } from "./compat-reasoning.ts";
@@ -259,6 +260,8 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
     const openRouter = Boolean(apiKey) && !config.managedModels && isOpenRouterOrigin(config.url);
     const gemini = isGeminiOrigin(config.url);
     const freeTier = () => openRouter ? openRouterFreeTier(apiKey, config.url) : Promise.resolve(null);
+    const fallbackModels = OWN_KEY_ENVS.has(config.apiKeyEnv) || config.managedModels || !onWorkspaceServer(config.url, process.env.OPENAI_COMPAT_URL)
+      ? [] : modelList(process.env.OPENAI_COMPAT_FALLBACK_MODELS);
 
     const facts = new Map<string, OllamaModel>();
     let textOnly = new Set<string>();
@@ -452,6 +455,7 @@ export const OpenAICompatDriver: ProviderDriver<OpenAICompatConfig> = {
         },
       } : {}),
       modelVariants: true,
+      ...(fallbackModels.length ? { fallbackModels: () => fallbackModels } : {}),
       requestBody: (model, messages, stream, variant, threadId, selectedModel) => ({
         model,
         messages,

@@ -17,6 +17,9 @@ export interface DefaultSelectionContext {
   refusal?: (instance: SelectableInstance) => string | undefined;
   /** What this AI's test message showed: true it answered, false it didn't, undefined not tested (server/tested-ai.ts). */
   answered?: (instance: SelectableInstance) => boolean | undefined;
+  /** OMB_DEFAULT_ENGINE: an instance id or driver kind the operator wants new bots on. It leads the ranking whenever it is
+   * ready; a saved choice still wins. */
+  preferredEngine?: string;
 }
 
 /** The shared ranking (shared/ai-ranking.ts), with an AI that answered its test ahead of one that didn't or wasn't tested.
@@ -57,6 +60,11 @@ const defaultModel = (instance: SelectableInstance) => instance.models.default.t
   ? instance.models.default
   : instance.models.options.find((model) => model.id.trim())?.id ?? "";
 
+function operatorPick(ready: readonly SelectableInstance[], engine: string | undefined): SelectableInstance | undefined {
+  if (!engine) return undefined;
+  return ready.find((instance) => instance.instanceId === engine) ?? ready.find((instance) => instance.driverKind === engine);
+}
+
 /** A saved choice is intentional: an unavailable provider sends new bots to setup, never silently to another provider. On
  * an enrolled desktop a working personal engine beats a Company one, so billing stays the person's choice. */
 export function selectDefaultModelSelection(
@@ -89,7 +97,7 @@ export function selectDefaultModelSelection(
   const personal = company && instances.some((instance) => company(instance.instanceId))
     ? best(ready.filter((instance) => !company(instance.instanceId)), context)
     : undefined;
-  const pick = personal ?? best(ready, context) ?? best(available, context);
+  const pick = operatorPick(ready, context.preferredEngine) ?? personal ?? best(ready, context) ?? best(available, context);
   return { instanceId: pick?.instanceId ?? "", model: pick ? defaultModel(pick) : "" };
 }
 

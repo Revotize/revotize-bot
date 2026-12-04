@@ -141,3 +141,10 @@ https://www.npmjs.com/package/@cursor/sdk, Copyright Anysphere, Inc. It is
 proprietary software, not open source, used under Cursor's Terms of Service,
 https://cursor.com/terms-of-service. The desktop app ships it unmodified with
 its platform package; it is not covered by this project's license.
+
+Revotize Bot is a modified version of OpenMausBot by Milind Soni (Apache-2.0).
+Changes by Revotize LLC, 2026: rebranding (product name, page titles and web
+app manifest), an OpenRouter default model and fallback models for the
+OpenAI-compatible engine (OPENAI_COMPAT_MODEL, OPENAI_COMPAT_FALLBACK_MODELS),
+and a zero-setup default bot on the operator's chosen engine
+(OMB_DEFAULT_ENGINE).

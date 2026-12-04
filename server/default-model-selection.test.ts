@@ -114,6 +114,21 @@ describe("new bot default model selection", () => {
     expect(selectDefaultModelSelection([])).toEqual({ instanceId: "", model: "" });
   });
 
+  it("starts new bots on the operator's OMB_DEFAULT_ENGINE when it is ready, ahead of Claude", () => {
+    const compat = { instanceId: "openaiCompat", driverKind: "openai-compat", access: "api" as const,
+      snapshot: { state: "available", authenticated: true } satisfies ProviderSnapshot,
+      models: { default: "vendor/chosen", options: [{ id: "vendor/chosen", label: "Chosen" }] } };
+    const keyless = { ...compat, snapshot: { state: "unavailable", reason: "no key" } satisfies ProviderSnapshot };
+    expect(selectDefaultModelSelection([claude, codex, compat], undefined, { preferredEngine: "openai-compat" }))
+      .toEqual({ instanceId: "openaiCompat", model: "vendor/chosen" });
+    expect(selectDefaultModelSelection([claude, compat], undefined, { preferredEngine: "openaiCompat" }))
+      .toEqual({ instanceId: "openaiCompat", model: "vendor/chosen" });
+    expect(selectDefaultModelSelection([claude, keyless], undefined, { preferredEngine: "openai-compat" }))
+      .toEqual({ instanceId: "claude", model: "claude-default" });
+    expect(selectDefaultModelSelection([claude, compat], { instanceId: "claude", model: "claude-default" }, { preferredEngine: "openai-compat" }))
+      .toEqual({ instanceId: "claude", model: "claude-default" });
+  });
+
   it("treats a fully empty saved default as unset, but keeps incomplete choices intentional", () => {
     expect(selectDefaultModelSelection([codex], { instanceId: "", model: "" }))
       .toEqual({ instanceId: "codex", model: "codex-default" });

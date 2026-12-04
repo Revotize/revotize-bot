@@ -24,6 +24,7 @@ import { TextCallHoldback, textToolCalls } from "./chat-text-tool-calls.ts";
 import { createModelRoutes, isOpenAIAddress, ModelRouteRefused, noRouteLeft, readResponsesStream, responsesRequest, routeRefusal, selectedReasoningEffort, type ModelRoute, type ResponseItem } from "./openai-responses.ts";
 import { appendNative } from "./native.ts";
 import { classifyError, computeBackoff, interruptibleDelay, RETRY_MAX_ATTEMPTS } from "./retry.ts";
+import { sendWithFallback } from "./model-fallback.ts";
 import { plainFailure } from "./engine-errors.ts";
 import { noticeFailure } from "../chat-notices.ts";
 import { toolFailureMessage } from "./tool-failure.ts";
@@ -130,6 +131,9 @@ interface RuntimeOptions<Config> {
   /** A model on this machine or network: read a tool call it wrote as text, stop it repeating itself, and send it back
    * to fix a failed call instead of ending the turn on it. */
   localModel?: boolean;
+  /** Models a chat-completions request goes to, in order, when the chosen one answers 404, 429 or 5xx before the turn
+   * has shown any output. */
+  fallbackModels?: () => readonly string[];
 }
 const usageFrom = (usage: CompletionJson["usage"]): Usage | null => {
   const cachedInput = usage?.prompt_tokens_details?.cached_tokens;
@@ -214,7 +218,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
     signal?: AbortSignal,
     onDelta?: (delta: string, kind: "assistant_text" | "reasoning_text") => void,
     tools: ChatToolDefinition[] = [],
-    variant?: string, threadId?: string, { onUsage, maxOutputTokens, headerContext }: Pick<TextGenerationOptions, "onUsage" | "maxOutputTokens"> & { headerContext?: RuntimeHeaderContext } = {},
+    variant?: string, threadId?: string, { onUsage, maxOutputTokens, headerContext, fallback = true }: Pick<TextGenerationOptions, "onUsage" | "maxOutputTokens"> & { headerContext?: RuntimeHeaderContext; fallback?: boolean } = {},
   ): Promise<Completion> => {
     const release = options.localModel ? await localServerTurn(options.apiUrl, signal) : undefined;
     const timeoutController = new AbortController();
@@ -235,25 +239,31 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
         : timeoutController.signal;
 
       const served = options.servedModel ? await prepareChatModel(() => options.servedModel!(model), activeSignal) : model;
-      const requestBody = options.requestBody(served, messages, stream, variant, threadId, model);
-      const effort = selectedReasoningEffort(requestBody, route, variant, options.selectedReasoning?.(model, variant));
-      const payload = JSON.stringify(route === "responses"
-        ? { ...responsesRequest({ model: served, messages, tools, replay: (message) => responseOutputs.get(message), summaries: tools.length > 0 && routes.summaries(model), effort }), max_output_tokens: maxOutputTokens }
-        : {
-          ...requestBody,
-          ...(route === "chat-reasoning-off" ? (options.reasoningOffBody?.(served) ?? { reasoning_effort: "none" }) : {}),
-          ...(maxOutputTokens === undefined ? {} : { [isOpenAIAddress(options.apiUrl) ? "max_completion_tokens" : "max_tokens"]: maxOutputTokens }),
-          ...(tools.length ? { tools } : {}),
-        });
+      const payloadFor = (name: string, selected: string) => {
+        const requestBody = options.requestBody(name, messages, stream, variant, threadId, selected);
+        const effort = selectedReasoningEffort(requestBody, route, variant, options.selectedReasoning?.(selected, variant));
+        return JSON.stringify(route === "responses"
+          ? { ...responsesRequest({ model: name, messages, tools, replay: (message) => responseOutputs.get(message), summaries: tools.length > 0 && routes.summaries(selected), effort }), max_output_tokens: maxOutputTokens }
+          : {
+            ...requestBody,
+            ...(route === "chat-reasoning-off" ? (options.reasoningOffBody?.(name) ?? { reasoning_effort: "none" }) : {}),
+            ...(maxOutputTokens === undefined ? {} : { [isOpenAIAddress(options.apiUrl) ? "max_completion_tokens" : "max_tokens"]: maxOutputTokens }),
+            ...(tools.length ? { tools } : {}),
+          });
+      };
+      let payload = payloadFor(served, model);
       const send = options.timeoutMs > FETCH_LIMIT_MS ? fetchPastLimit : fetch;
       const customHeaders = options.customHeaders ? resolveCustomHeaders(options.customHeaders, headerContext ?? { threadId, providerInstanceId: input.instanceId }) : undefined;
-      const response = await send(`${options.apiUrl}/${route === "responses" ? "responses" : "chat/completions"}`, {
+      const post = (body: string) => send(`${options.apiUrl}/${route === "responses" ? "responses" : "chat/completions"}`, {
         method: "POST",
         ...((Object.keys(customHeaders ?? {}).length || messages.some(message => Array.isArray(message.content) && message.content.some(part => part.type === "image_url"))) ? { redirect: "error" as const } : {}),
         headers: { ...customHeaders, authorization: `Bearer ${options.apiKey}`, "content-type": "application/json" },
-        body: payload,
+        body,
         signal: activeSignal,
       });
+      const fallbacks = route === "responses" || !fallback ? [] : options.fallbackModels?.().filter((id) => id !== model) ?? [];
+      const { response } = await sendWithFallback(served, fallbacks, (name, attempt) => post(payload = attempt ? payloadFor(name, name) : payload),
+        (line) => console.warn(`${options.driverKind}: ${line}`));
       const failure = (status: number, body: string): Error => {
         const plain = options.plainRefusal?.(status, body); if (plain) return new Error(plain);
         const message = `${options.httpErrorLabel} HTTP ${status}${body ? `: ${httpErrorDetail(body)}` : ""}`;
@@ -418,7 +428,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
     signal?: AbortSignal,
     onDelta?: (delta: string, kind: "assistant_text" | "reasoning_text") => void,
     tools: ChatToolDefinition[] = [],
-    variant?: string, threadId?: string, extras: { headerContext?: RuntimeHeaderContext } = {},
+    variant?: string, threadId?: string, extras: { headerContext?: RuntimeHeaderContext; fallback?: boolean } = {},
   ): Promise<Completion> => {
     for (;;) {
       const attemptedRoute = routes.routeFor(model, tools.length > 0); let replied = false;
@@ -469,6 +479,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
     const serversKey = turn.botId ?? turn.threadId;
     const retainImages = chatImageBudget();
     let model = turn.model || options.models().default;
+    let turnShownOutput = false;
     const maskable = (value: unknown): value is string => typeof value === "string" && value.length >= 8; // a short placeholder key ("1") would redact every match
     const headerContext: RuntimeHeaderContext = { threadId: turn.threadId, botId: turn.botId, turnId, providerInstanceId: input.instanceId };
     const secrets = [...[options.apiKey].filter(maskable), ...customHeaderSecrets(options.customHeaders, headerContext)];
@@ -598,10 +609,11 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
             try {
               completion = await complete(messages, model, true, abort.signal, (text, streamKind) => {
                 streamed = true;
+                turnShownOutput = true;
                 if (streamKind === "assistant_text") answerStreamed = true;
                 const shown = holdback && streamKind === "assistant_text" ? holdback.feed(text) : text;
                 if (shown) delta(shown, streamKind);
-              }, tools.definitions, turn.variant, turn.threadId, { headerContext });
+              }, tools.definitions, turn.variant, turn.threadId, { headerContext, fallback: !turnShownOutput });
               // A reply cut off at the token limit may be a call cut short; running half of one is worse than saying so.
               cutOff = Boolean(room && tools.definitions.length && completion.finishReason === "length");
               if (cutOff && holdback) completion = { ...completion, text: holdback.said() };

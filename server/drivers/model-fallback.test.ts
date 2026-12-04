@@ -8,8 +8,33 @@ const answer = (status: number) => ({ ok: status < 400, status, body: { cancel: 
 
 describe("sendWithFallback", () => {
   it("falls back on 404, 429 and 5xx only", () => {
-    expect([404, 429, 500, 502, 503].every(fallsBackOn)).toBe(true);
-    expect([400, 401, 403, 413, 422].some(fallsBackOn)).toBe(false);
+    expect([404, 429, 500, 502, 503].every((status) => fallsBackOn(status))).toBe(true);
+    expect([400, 401, 403, 413, 422].some((status) => fallsBackOn(status))).toBe(false);
+  });
+
+  it("falls back on a 400 that refuses the model id, and on no other 400", () => {
+    for (const body of ["vendor/gone is not a valid model ID", "No endpoints found for vendor/x.", "Model vendor/x not found", "The model is no longer available"]) {
+      expect(fallsBackOn(400, body), body).toBe(true);
+    }
+    expect(fallsBackOn(400, "messages: field required")).toBe(false);
+    expect(fallsBackOn(422, "vendor/x is not a valid model ID")).toBe(false);
+  });
+
+  it("reads a 400's body from a copy, so the answer it returns can still be read", async () => {
+    const send = vi.fn(async (model: string) => model === "primary"
+      ? new Response(JSON.stringify({ error: { message: "primary is not a valid model ID" } }), { status: 400 })
+      : new Response("ok"));
+    const { response, model } = await sendWithFallback("primary", ["first"], send, () => {});
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(model).toBe("first");
+    expect(await response.text()).toBe("ok");
+  });
+
+  it("returns any other 400 as it came, still readable, without trying fallbacks", async () => {
+    const send = vi.fn(async () => new Response("messages: field required", { status: 400 }));
+    const { response } = await sendWithFallback("primary", ["first"], send, () => {});
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(await response.text()).toBe("messages: field required");
   });
 
   it("reads a comma-separated list, trimmed and without repeats", () => {

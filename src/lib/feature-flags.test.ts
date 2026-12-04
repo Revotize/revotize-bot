@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { builtInBrowserEnabled, parseSkillReviewSteps, roomMemoryCaptureEnabled, savedStepsEnabled, shareLearnedSkillsMode, sharedComputersEnabled, showToolCallsEnabled, skillAuthoringEnabled, skillReviewEnabled, skillReviewSteps, skillReviewUnavailableEngines, suggestedRepliesEnabled, usbPhoneTakeoverEnabled } from "./feature-flags";
+import { builtInBrowserEnabled, grokMigrationEnabled, parseSkillReviewSteps, roomMemoryCaptureEnabled, savedStepsEnabled, shareLearnedSkillsMode, sharedComputersEnabled, showToolCallsEnabled, skillAuthoringEnabled, skillReviewEnabled, skillReviewSteps, skillReviewUnavailableEngines, suggestedRepliesEnabled, usbPhoneTakeoverEnabled } from "./feature-flags";
 
 describe("experimental feature flags", () => {
   it("keeps skill authoring on by default, before and after the config arrives", () => {
@@ -103,5 +103,11 @@ describe("saved steps flag", () => {
     expect(suggestedRepliesEnabled({ features: {} })).toBe(false);
     expect(suggestedRepliesEnabled({ features: { suggestedReplies: true } })).toBe(true);
     expect(suggestedRepliesEnabled({ features: { suggestedReplies: false } })).toBe(false);
+  });
+
+  it("keeps the Move from Grok Bot popup off unless the server reports it on", () => {
+    expect(grokMigrationEnabled(null)).toBe(false);
+    expect(grokMigrationEnabled({ features: {} })).toBe(false);
+    expect(grokMigrationEnabled({ features: { grokMigration: true } })).toBe(true);
   });
 });

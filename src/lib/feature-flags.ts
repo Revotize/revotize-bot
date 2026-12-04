@@ -1,7 +1,7 @@
 import { t } from "./i18n";
 
 export interface FeatureFlagConfig {
-  features?: { skillAuthoring?: boolean; skillReview?: boolean; skillReviewSteps?: number; showToolCalls?: boolean; browser?: boolean; sharedComputers?: boolean; claudeUserMcp?: boolean; claudeUserSkills?: boolean; continueAfterLimit?: boolean; skillsLibrary?: boolean; shareLearnedSkills?: "off" | "ask" | "auto"; roomMemoryCapture?: boolean; savedSteps?: boolean; savedStepsHere?: boolean; usbPhoneTakeover?: boolean; skillBurger?: boolean; threadTabs?: boolean; roomFeed?: boolean; roomFeedSince?: number; suggestedReplies?: boolean; promotions?: boolean };
+  features?: { skillAuthoring?: boolean; skillReview?: boolean; skillReviewSteps?: number; showToolCalls?: boolean; browser?: boolean; sharedComputers?: boolean; claudeUserMcp?: boolean; claudeUserSkills?: boolean; continueAfterLimit?: boolean; skillsLibrary?: boolean; shareLearnedSkills?: "off" | "ask" | "auto"; roomMemoryCapture?: boolean; savedSteps?: boolean; savedStepsHere?: boolean; usbPhoneTakeover?: boolean; skillBurger?: boolean; threadTabs?: boolean; roomFeed?: boolean; roomFeedSince?: number; suggestedReplies?: boolean; promotions?: boolean; grokMigration?: boolean };
   browserEngine?: { kind: "engine" | "unavailable"; reason?: string; installable?: boolean; installing?: boolean; installError?: string };
 }
 
@@ -109,6 +109,11 @@ export function skillBurgerEnabled(config: FeatureFlagConfig | null | undefined)
 /** Cloud and Team offers and sponsored cards. On unless the place switched them off. */
 export function promotionsEnabled(config: FeatureFlagConfig | null | undefined): boolean {
   return config?.features?.promotions !== false;
+}
+
+/** The Move from Grok Bot popup. Off unless the server reports it on (OMB_SHOW_GROK_MIGRATION=1). */
+export function grokMigrationEnabled(config: FeatureFlagConfig | null | undefined): boolean {
+  return config?.features?.grokMigration === true;
 }
 
 /** A faded next-line suggestion in an empty composer after a bot replies. The server reports it on unless switched off; a

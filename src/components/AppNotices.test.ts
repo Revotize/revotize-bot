@@ -147,6 +147,8 @@ const hints = () => f.state.config.onboarding.hintsSeen as string[];
 /** What's new's slides on screen, in order (every slide is drawn; only the one on screen is live). */
 const slidesOf = (html: string) => [...html.matchAll(/data-whats-new-slide="(\w+)"/g)].map(match => match[1]);
 
+const grokMigrationOn = () => { f.state.config.features = { ...f.state.config.features, grokMigration: true }; };
+
 beforeEach(() => {
   // The page's announcement cards live beside the component for the session; no test inherits another's.
   forgetAnnouncementCards();
@@ -886,11 +888,19 @@ describe("the Move from Grok Bot popup", () => {
   };
 
   beforeEach(() => {
-    modal = false;
+    modal = false; grokMigrationOn();
     storage.delete(GROK_MOVE_NOTICE);
     vi.stubGlobal("document", { activeElement: null, body: null, documentElement: { dataset: {} }, getElementById: () => null,
       querySelector: (selector: string) => selector === "[data-grok-move-popup]" ? { querySelectorAll: () => [] } : null,
       querySelectorAll: () => modal ? [{ closest: () => null, checkVisibility: () => true }] : [] });
+  });
+
+  it("never shows while the server leaves it off, the default", async () => {
+    returning(); delete f.state.config.features;
+    expect(await launch()).not.toContain(TITLE);
+    expect(await settle()).not.toContain(TITLE);
+    expect(events()).toEqual([]);
+    expect(launchNotice()).not.toBe(GROK_MOVE_NOTICE);
   });
 
   it("someone already here sees it at their next launch, a modal with the two marks, and it reads nothing on this computer", async () => {
@@ -1400,7 +1410,7 @@ describe("What's new for everyone once more: your own server, the sponsor's, the
 
   it("a launch the move popup took leaves it for the next launch", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout"] });
-    storage.delete(GROK_MOVE_NOTICE);
+    storage.delete(GROK_MOVE_NOTICE); grokMigrationOn();
     vi.stubGlobal("document", { activeElement: null, body: null, documentElement: { dataset: {} }, getElementById: () => null,
       querySelector: (selector: string) => selector === "[data-grok-move-popup]" ? { querySelectorAll: () => [] } : null, querySelectorAll: () => [] });
     f.state.bots = [{ tasks: [{ threadId: "first" }] }];
@@ -1502,7 +1512,7 @@ describe("cards from the announcements file", () => {
   });
 
   it("never over a notice to act on: the move popup keeps the corner, and the card follows it once closed", async () => {
-    storage.delete(GROK_MOVE_NOTICE); returning();
+    storage.delete(GROK_MOVE_NOTICE); returning(); grokMigrationOn();
     vi.stubGlobal("document", { activeElement: null, body: null, documentElement: { dataset: {} }, getElementById: () => null,
       querySelector: (selector: string) => selector === "[data-grok-move-popup]" ? { querySelectorAll: () => [] } : null, querySelectorAll: () => [] });
     const grok = await launch();
@@ -1676,7 +1686,7 @@ describe("Update MausBot on your phone", () => {
     press("Not now"); await flush();
     expect(await settle(), "What's new is no follower").toBe("");
     expect(await relaunch(), "the next launch").toContain(WHATS_NEW);
-    storage.delete(GROK_MOVE_NOTICE); session.clear(); f.state.config.onboarding.hintsSeen = withTourFinished(undefined); storage.delete("phone-app-update:0f8c2a41");
+    storage.delete(GROK_MOVE_NOTICE); session.clear(); f.state.config.onboarding.hintsSeen = withTourFinished(undefined); storage.delete("phone-app-update:0f8c2a41"); grokMigrationOn();
     const first = await launch();
     expect(first, "the Grok Bot popup goes first").not.toContain(TITLE);
     expect(launchNotice()).toBe(GROK_MOVE_NOTICE);

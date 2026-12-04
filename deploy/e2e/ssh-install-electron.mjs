@@ -68,8 +68,8 @@ async function launch(version) {
     PATH: ["/usr/bin", "/bin", "/usr/sbin", "/sbin", dirname(process.execPath)].join(":"), HOME: paths.home, CFFIXED_USER_HOME: paths.home, TMPDIR: paths.tmp,
     LANG: "en_US.UTF-8", OMB_DATA_DIR: paths.data, OMB_TEST_SEALED_PATH: "1", OMB_DISABLE_ANNOUNCEMENTS: "1", OMB_BENCH_EGRESS_LOG: join(root, "egress.log"),
     NODE_OPTIONS: `--require ${staged.blocker}`, OMB_SSH_E2E: JSON.stringify({ root, resources: staged.resources, blocker: staged.blocker, secret }),
-    // Linux: the X server to draw on, an Xvfb one included.
-    ...(process.env.DISPLAY ? { DISPLAY: process.env.DISPLAY } : {}),
+    // Linux: the X server to draw on and its cookie (xvfb-run sets both; HOME is replaced, so ~/.Xauthority isn't found).
+    ...Object.fromEntries(["DISPLAY", "XAUTHORITY"].filter((name) => process.env[name]).map((name) => [name, process.env[name]])),
   };
   const electron = createRequire(import.meta.url)("electron");
   child = spawn(electron, [staged.app, "--use-mock-keychain", "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1 , EXCLUDE localhost",

@@ -41,16 +41,16 @@ export function watchServers({ opened, finished }) {
  * `userData`: this app's folder. `state()` / `persist(next)`: the saved list as main holds it. `withSsh`: from
  * environments.cjs. `forget(id)`: main's own removal. `sessionFetch`: the window's session. `ports()`: this app's own
  * loopback ports, which a tunnel must never take. `recheck(id)`: Settings → Servers' check of that server, now.
- * `switchTo(id)`, `dialog`, `t`: main's switch, Electron's dialog and main's words, for a launch onto a server that
- * doesn't answer (ssh-launch.mjs).
+ * `switchTo(id)`, `dialog`, `parent()`, `showingLocal()`, `t`: main's switch, Electron's dialog, the main window, whether it
+ * shows This computer's page, and main's words, for a launch onto a server that doesn't answer (ssh-launch.mjs).
  */
-export function setUpServerInstall({ ipcMain, guard, send, userData, state, persist, withSsh, forget, sessionFetch, version, ports = () => [], ownEnvironmentId, recheck = () => {}, switchTo = async () => {}, dialog = null, t = (key) => key, log = () => {} }) {
+export function setUpServerInstall({ ipcMain, guard, send, userData, state, persist, withSsh, forget, sessionFetch, version, ports = () => [], ownEnvironmentId, recheck = () => {}, switchTo = async () => {}, dialog = null, parent = () => null, showingLocal = () => true, t = (key) => key, log = () => {} }) {
   const client = createSshClient({ dir: join(userData, "ssh-servers") });
   let channels = null;
   let launch = null;
   const watch = watchServers({ opened: (id) => recheck(id), finished: (id) => recheck(id) });
   const tunnels = createSshTunnels({ client, log, onChange: (view) => { channels?.tunnelsChanged(view); watch.tunnels(view); launch?.tunnelsChanged(view); } });
-  launch = createSshLaunch({ tunnels, entries: () => state().environments, activeId: () => state().activeId, switchTo, dialog, t, log,
+  launch = createSshLaunch({ tunnels, entries: () => state().environments, activeId: () => state().activeId, showingLocal, switchTo, dialog, parent, t, log,
     store: launchFallbackFile(join(userData, "ssh-servers", "launch-fallback.json")) });
   const install = createServerInstall({
     client, tunnels, version, sessionFetch, ownEnvironmentId,

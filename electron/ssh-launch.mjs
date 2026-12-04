@@ -49,21 +49,34 @@ export function launchFallbackFile(file) {
   };
 }
 
+/** How often a server that answers again looks once more whether the window shows This computer yet. */
+const SHOWING_EVERY_MS = 5_000;
+
 /**
- * `tunnels`: ready(id, ms) and view(). `entries()`: the saved list. `activeId()`: the place on screen. `switchTo(id)`:
- * main's own switch. `dialog.showMessageBox`: Electron's, which takes an AbortSignal. `store`: launchFallbackFile.
+ * `tunnels`: ready(id, ms) and view(). `entries()`: the saved list. `activeId()`: the saved place on screen.
+ * `showingLocal()`: the window shows This computer's own page (not My Cloud, which leaves `activeId` as it was).
+ * `switchTo(id)`: main's own switch. `dialog`: Electron's. `parent()`: the main window, since on macOS (Electron 43) only
+ * a message box with a parent window can be closed through its AbortSignal. `store`: launchFallbackFile.
  * After a fallback, the server answering again switches back by itself unless the person chose to stay on This computer;
  * then it asks once. Going to any other place drops it.
  */
-export function createSshLaunch({ tunnels, entries, activeId, switchTo, dialog, t, store, waitMs = LAUNCH_WAIT_MS, log = () => {} }) {
+export function createSshLaunch({ tunnels, entries, activeId, showingLocal = () => true, switchTo, dialog, parent = () => null, t, store, waitMs = LAUNCH_WAIT_MS,
+  timers = { setTimeout, clearTimeout }, log = () => {} }) {
   let fallen = store.read();
   let asking = null;
   let offering = false;
+  let later = null;
 
+  const box = (options) => {
+    const win = parent();
+    return win ? dialog.showMessageBox(win, options) : dialog.showMessageBox(options);
+  };
   const forget = () => {
     fallen = null;
     asking?.abort();
     asking = null;
+    timers.clearTimeout(later);
+    later = null;
     store.write(null);
   };
   const save = () => store.write(fallen);
@@ -80,7 +93,7 @@ export function createSshLaunch({ tunnels, entries, activeId, switchTo, dialog, 
   async function tellWhy(entry, reason) {
     const controller = new AbortController();
     asking = controller;
-    const answer = await dialog.showMessageBox({
+    const answer = await box({
       type: "warning", buttons: [t("native.common.ok"), t("native.sshLaunch.stay")], defaultId: 0, cancelId: 0, signal: controller.signal,
       message: t("native.dialog.unreachable.title", { name: entry.name }),
       detail: t("native.sshLaunch.fellBack", { reason, name: entry.name }),
@@ -98,7 +111,7 @@ export function createSshLaunch({ tunnels, entries, activeId, switchTo, dialog, 
     }
     if (offering) return;
     offering = true;
-    const { response } = await dialog.showMessageBox({
+    const { response } = await box({
       type: "info", buttons: [t("native.sshLaunch.switchBack"), t("native.sshLaunch.notNow")], defaultId: 0, cancelId: 1,
       message: t("native.sshLaunch.back", { name: entry.name }),
     }).catch(() => ({ response: 1 }));
@@ -106,6 +119,16 @@ export function createSshLaunch({ tunnels, entries, activeId, switchTo, dialog, 
     if (fallen?.id !== entry.id) return;
     forget();
     if (response === 0 && activeId() === LOCAL_ID) await switchTo(entry.id);
+  }
+
+  function look() {
+    timers.clearTimeout(later);
+    later = null;
+    if (!fallen || tunnels.view()[fallen.id]?.state !== "up") return;
+    const entry = entries().find((candidate) => candidate.id === fallen.id && candidate.ssh);
+    if (!entry || activeId() !== LOCAL_ID) { forget(); return; }
+    if (!showingLocal()) { later = timers.setTimeout(look, SHOWING_EVERY_MS); later?.unref?.(); return; }
+    void answered(entry);
   }
 
   return {
@@ -119,10 +142,7 @@ export function createSshLaunch({ tunnels, entries, activeId, switchTo, dialog, 
     },
     /** Each change to the tunnels: the server it fell back from opening again. */
     tunnelsChanged(view) {
-      if (!fallen || view[fallen.id]?.state !== "up") return;
-      const entry = entries().find((candidate) => candidate.id === fallen.id && candidate.ssh);
-      if (!entry || activeId() !== LOCAL_ID) { forget(); return; }
-      void answered(entry);
+      if (fallen && view[fallen.id]?.state === "up") look();
     },
     /** Each change to the saved list: a place chosen other than This computer ends the wait. */
     placeChanged(id) {

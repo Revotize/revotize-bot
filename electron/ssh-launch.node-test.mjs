@@ -11,22 +11,27 @@ const t = (key, params = {}) => `${key}${Object.keys(params).length ? JSON.strin
 const settle = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
 const garage = { id: "garage", kind: "remote", name: "Garage", origin: "http://127.0.0.1:47011", ssh: { target: "maus@garage", localPort: 47011, remotePort: 8799 } };
 
-function harness({ up = false, tunnel = { state: "noServer" }, saved = null, answers = [] } = {}) {
+function harness({ up = false, tunnel = { state: "connecting" }, saved = null, answers = [], showing = () => true } = {}) {
   const state = { activeId: "garage", environments: [{ id: "local", kind: "local", name: "This computer" }, garage] };
-  const loads = [], switches = [], boxes = [];
+  const loads = [], switches = [], boxes = [], timers = [];
   let stored = saved;
+  let current = tunnel;
   const replies = [...answers];
   const launch = createSshLaunch({
-    tunnels: { ready: async () => up, view: () => ({ garage: tunnel }) },
+    tunnels: { ready: async () => up, view: () => ({ garage: current }) },
     entries: () => state.environments,
     activeId: () => state.activeId,
+    showingLocal: () => showing(),
+    parent: () => null,
+    timers: { setTimeout: (run, ms) => { const timer = { run, ms }; timers.push(timer); return timer; }, clearTimeout: (timer) => { const at = timers.indexOf(timer); if (at >= 0) timers.splice(at, 1); } },
     switchTo: async (id) => { switches.push(id); state.activeId = id; launch.placeChanged(id); },
     dialog: { showMessageBox: (options) => { boxes.push(options); const reply = replies.shift(); return reply ?? new Promise((_resolve, reject) => options.signal?.addEventListener("abort", () => reject(new Error("aborted")))); } },
     t,
     store: { read: () => stored, write: (value) => { stored = value; } },
   });
   const win = { destroyed: false, isDestroyed() { return this.destroyed; }, loadURL: async (url) => { loads.push(url); } };
-  return { launch, state, loads, switches, boxes, win, stored: () => stored };
+  const tunnelIs = (next) => { current = next; launch.tunnelsChanged({ garage: next }); };
+  return { launch, state, loads, switches, boxes, win, timers, tunnelIs, stored: () => stored };
 }
 
 test("launching onto a server that answers: the window says it is connecting, then opens it", async () => {
@@ -40,20 +45,20 @@ test("launching onto a server that answers: the window says it is connecting, th
 });
 
 test("a server that doesn't answer in time: This computer for now, saying why, and back by itself once it answers", async () => {
-  const h = harness({ tunnel: { state: "noServer" } });
+  const h = harness({ tunnel: { state: "connecting" } });
   await h.launch.open(h.win, garage);
   await settle();
   assert.deepEqual(h.loads.length, 1, "never the server's address that can't answer");
   assert.deepEqual(h.switches, ["local"]);
   assert.equal(h.boxes.length, 1);
   assert.equal(h.boxes[0].message, 'native.dialog.unreachable.title{"name":"Garage"}');
-  assert.match(h.boxes[0].detail, /native\.sshLaunch\.fellBack.*native\.sshLaunch\.reason\.noServer/);
+  assert.match(h.boxes[0].detail, /native\.sshLaunch\.fellBack.*native\.sshLaunch\.reason\.slow/, "ssh still connecting at 15 s: it didn't answer in time");
   assert.deepEqual(h.boxes[0].buttons, ["native.common.ok", "native.sshLaunch.stay"]);
   assert.deepEqual(h.stored(), { id: "garage", chose: false }, "kept across a quit");
-  h.launch.tunnelsChanged({ garage: { state: "connecting" } });
+  h.tunnelIs({ state: "noServer" });
   await settle();
   assert.deepEqual(h.switches, ["local"]);
-  h.launch.tunnelsChanged({ garage: { state: "up" } });
+  h.tunnelIs({ state: "up" });
   await settle();
   assert.deepEqual(h.switches, ["local", "garage"]);
   assert.equal(h.boxes.length, 1, "no question: the person never chose This computer");
@@ -65,8 +70,11 @@ test("after Stay on This computer, the server answering again asks once, and Swi
   await h.launch.open(h.win, garage);
   await settle();
   assert.match(h.boxes[0].detail, /reason\.down/);
+  const noServer = harness({ tunnel: { state: "noServer" }, answers: [Promise.resolve({ response: 0 })] });
+  await noServer.launch.open(noServer.win, garage);
+  assert.match(noServer.boxes[0].detail, /reason\.noServer/);
   assert.deepEqual(h.stored(), { id: "garage", chose: true });
-  h.launch.tunnelsChanged({ garage: { state: "up" } });
+  h.tunnelIs({ state: "up" });
   await settle();
   assert.equal(h.boxes.length, 2);
   assert.equal(h.boxes[1].message, 'native.sshLaunch.back{"name":"Garage"}');
@@ -78,7 +86,7 @@ test("after Stay on This computer, the server answering again asks once, and Swi
 test("Not now, or going to another place meanwhile, ends the wait", async () => {
   const declined = harness({ saved: { id: "garage", chose: true }, answers: [Promise.resolve({ response: 1 })] });
   declined.state.activeId = "local";
-  declined.launch.tunnelsChanged({ garage: { state: "up" } });
+  declined.tunnelIs({ state: "up" });
   await settle();
   assert.deepEqual(declined.switches, []);
   assert.equal(declined.stored(), null);
@@ -87,7 +95,7 @@ test("Not now, or going to another place meanwhile, ends the wait", async () => 
   elsewhere.state.activeId = "local";
   elsewhere.launch.placeChanged("mini");
   elsewhere.state.activeId = "mini";
-  elsewhere.launch.tunnelsChanged({ garage: { state: "up" } });
+  elsewhere.tunnelIs({ state: "up" });
   await settle();
   assert.deepEqual(elsewhere.switches, []);
   assert.equal(elsewhere.stored(), null);
@@ -96,9 +104,21 @@ test("Not now, or going to another place meanwhile, ends the wait", async () => 
 test("a launch after a quit still goes back once the server answers; a window closed meanwhile is left alone", async () => {
   const relaunched = harness({ saved: { id: "garage", chose: false } });
   relaunched.state.activeId = "local";
-  relaunched.launch.tunnelsChanged({ garage: { state: "up" } });
+  relaunched.tunnelIs({ state: "up" });
   await settle();
   assert.deepEqual(relaunched.switches, ["garage"]);
+
+  let showing = false;
+  const onCloud = harness({ saved: { id: "garage", chose: false }, showing: () => showing });
+  onCloud.state.activeId = "local";
+  onCloud.tunnelIs({ state: "up" });
+  await settle();
+  assert.deepEqual(onCloud.switches, [], "the window shows My Cloud: it isn't pulled off it");
+  assert.equal(onCloud.timers.length, 1);
+  showing = true;
+  onCloud.timers.shift().run();
+  await settle();
+  assert.deepEqual(onCloud.switches, ["garage"]);
 
   const closed = harness();
   closed.win.destroyed = true;

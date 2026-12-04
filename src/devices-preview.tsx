@@ -191,6 +191,7 @@ const ogb = {
     lendComputer: { state: async (id: string | null) => lendViews[id ?? ""] ?? lendViews.vps!, set: async (id: string | null, on: boolean) => (lendViews[id ?? ""] = { ...(lendViews[id ?? ""] as Extract<DesktopLendView, { lendable: true }>), on, connected: on }),
       allowScreen: async (id: string | null) => lendViews[id ?? ""]!, wish: async () => true },
     workspaces: { state: () => new Promise(() => {}), places: () => new Promise(() => {}), homeOffers: async () => (setupShot === "done" ? ["garage"] : []), onChanged: () => () => {},
+      makeHome: async () => ({ started: true }),
       add: async (how: string, address?: string) => {
         if (how !== "link") return;
         if (!connectOk) return { outcome: "problem", problem: "unreachable", host: hostOf(address ?? "") };

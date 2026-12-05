@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { GitHubSkillOrigin, SkippedSkillFile } from "../shared/skill-import.ts";
 import { readSkillFrontmatter, SKILL_FILE_MAX_BYTES } from "../shared/skill-md.ts";
 import { githubToken, reportGithubAuthFailure } from "./github/token.ts";
+import { fetchSkillsFromGit, looksLikeGitSource, type GitSkillOptions } from "./skill-git.ts";
 import { planSkillFolder, SKILL_FOLDER_LIMITS, type FolderEntry, type SkillFolderFile } from "./skill-folder.ts";
 
 const API = "https://api.github.com";
@@ -465,9 +466,10 @@ export async function fetchSkillFromSource(
   fetcher: typeof fetch = fetch,
   cancel?: AbortSignal,
   authorization?: () => Promise<SkillImportSignIn>,
+  git: GitSkillOptions = {},
 ): Promise<{ skills: FetchedSkill[] } | { error: string }> {
   const parsed = parseSkillSource(input);
-  if ("error" in parsed) return parsed;
+  if ("error" in parsed) return looksLikeGitSource(input) ? fetchSkillsFromGit(input, { ...git, cancel: cancel ?? git.cancel }) : parsed;
   const bounded = boundedImportFetch(fetcher, cancel, authorization);
   try {
     return { skills: await fetchSkills(parsed, bounded) };

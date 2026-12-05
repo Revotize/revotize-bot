@@ -14,8 +14,9 @@ import { isSkillName, parseSkillMd, SKILL_FILE_MAX_BYTES } from "../shared/skill
 import type { SkillPackageStamp } from "./skills.ts";
 import { replaySkillRenameRecovery, skillRenameRecoveryPending, writeSkillRenameRecovery, type RenameRecoveryBot, type SkillRenameRecovery } from "./skill-rename-recovery.ts";
 
-export function skillsLibraryEnabled(cfg: AppConfig): boolean {
-  return cfg.features?.skillsLibrary === true;
+/** On when config.json says `"features": {"skillsLibrary": true}` or the environment sets OMB_SKILLS_LIBRARY=1. */
+export function skillsLibraryEnabled(cfg: Pick<AppConfig, "features">, env: NodeJS.ProcessEnv = process.env): boolean {
+  return cfg.features?.skillsLibrary === true || ["1", "true", "on", "yes"].includes(env.OMB_SKILLS_LIBRARY?.trim().toLowerCase() ?? "");
 }
 
 export interface SkillManifest {

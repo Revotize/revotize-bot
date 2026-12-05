@@ -3,6 +3,7 @@
 // access, a viewer that may operate sizes the page while it only watches, a larger frame cap is sent in place and a
 // reconnect opens with the newest size and cap, and OpenMausBot's own messages are passed on.
 
+import { productName } from "./brand";
 import { t } from "./i18n";
 import { serverFetch } from "./relay-server";
 
@@ -580,5 +581,5 @@ export const previewStreamHostSetupMessage = (setup: PreviewStreamHostSetup) =>
   setup.need === "sandbox"
     ? "This server's host blocks the sandbox its browser runs in. An administrator can allow it for one copy of Chrome with these steps, then try again:"
     : setup.need === "container"
-    ? "Chrome's sandbox can't start in this server's container. Its operator can set this to run the browser without it and rely on the container's isolation, then restart OpenMausBot:"
+    ? "Chrome's sandbox can't start in this server's container. Its operator can set this to run the browser without it and rely on the container's isolation, then restart " + productName() + ":"
     : "This server's host is missing libraries its browser needs. Run this once on the host, then try again:";

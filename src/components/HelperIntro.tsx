@@ -1,5 +1,6 @@
 import { X } from "lucide-react";
 
+import { DEFAULT_BOT_NAME } from "@/lib/default-bot";
 import { t } from "@/lib/i18n";
 import { useAdvancedMode } from "@/lib/interface-mode";
 import type { LocaleKey } from "@/locales";
@@ -35,7 +36,7 @@ function AdvancedHelperIntro({ botId, threadId, message, answered }: IntroProps)
     teamName: s.config?.team?.name,
   }), sameFields);
   const dispatch = useStoreDispatch();
-  const name = bot?.name ?? "MausBot";
+  const name = bot?.name ?? DEFAULT_BOT_NAME;
   const team = bot?.defaultBot?.person ? teamName : undefined;
   const ask = (key: LocaleKey) => dispatch({ type: "answerCard", botId, threadId, messageId: message.id, answer: t(key) });
   return (

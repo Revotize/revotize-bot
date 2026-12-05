@@ -330,9 +330,7 @@ export function PairPage({ initialCode, initialEmail = null, reason, reasonKey }
               </p>
             ) : null}
             {hint === "command" ? (
-              <p className="mt-3 text-[13px] text-ink-secondary">
-                {t("pair.noCode")} <code className="select-all rounded bg-inset px-1.5 py-0.5 text-[12px] text-ink">npx openmausbot pair</code>
-              </p>
+              <p className="mt-3 text-[13px] text-ink-secondary">{t("pair.noCode")}</p>
             ) : hint ? (
               <p className="mt-3 text-[13px] text-ink-secondary">{t(hint === "app" ? "pair.noCode.app" : "pair.noCode.reopen", { app: productName() })}</p>
             ) : null}

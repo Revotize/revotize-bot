@@ -8,6 +8,7 @@ import type { McpServerSpec } from "./contracts.ts";
 import { discoverMcpAuth, isMicrosoftIdentityIssuer, type McpAuthMetadata } from "./mcp-oauth-discovery.ts";
 import { McpOAuthStore, type McpOAuthRecord, type McpOAuthTokens } from "./mcp-oauth-store.ts";
 import type { McpOAuthClientConfig } from "./mcp-registry.ts";
+import { productName } from "./brand.ts";
 
 export type McpSignInPhase = "waiting" | "succeeded" | "failed" | "cancelled" | "expired";
 
@@ -242,8 +243,8 @@ function registrationRefusal(response: Response, description: unknown): string {
   const reason = typeof description === "string" ? description.replace(/\s+/g, " ").trim().slice(0, 300) : "";
   const retryAfter = response.headers.get("retry-after")?.trim().slice(0, 40);
   const wait = retryAfter ? ` It asked to wait: Retry-After ${/^\d+$/.test(retryAfter) ? `${retryAfter} seconds` : retryAfter}.` : "";
-  if (!reason && !wait) return "This server would not register OpenMausBot for sign-in. Try again later.";
-  return `This server would not register OpenMausBot for sign-in (HTTP ${response.status})${reason ? `: ${reason}` : "."}${wait} Try again later.`;
+  if (!reason && !wait) return `This server would not register ${productName()} for sign-in. Try again later.`;
+  return `This server would not register ${productName()} for sign-in (HTTP ${response.status})${reason ? `: ${reason}` : "."}${wait} Try again later.`;
 }
 
 export class McpOAuthManager {
@@ -410,7 +411,7 @@ export class McpOAuthManager {
       const expected = new URL(flow.redirectUri);
       if (!flow.listener && expected.host === host?.trim().toLowerCase() && sameSecret(state, flow.state)) match = flow;
     }
-    if (!match) return { status: 400, text: "Invalid sign-in callback. Return to OpenMausBot and try again." };
+    if (!match) return { status: 400, text: `Invalid sign-in callback. Return to ${productName()} and try again.` };
     return this.answer(match, new URL(`${new URL(match.redirectUri).origin}${CALLBACK_PATH}${search.startsWith("?") ? search : ""}`));
   }
 
@@ -568,7 +569,7 @@ export class McpOAuthManager {
   private async register(meta: McpAuthMetadata, redirectUri: string): Promise<ClientAuth> {
     if (!meta.registrationEndpoint) {
       throw new McpOAuthError("no-registration", meta.clientIdMetadataDocument
-        ? "This server signs in apps by a published app ID (a client ID metadata document), which OpenMausBot doesn't support yet."
+        ? `This server signs in apps by a published app ID (a client ID metadata document), which ${productName()} doesn't support yet.`
         : "This server only signs in apps registered with it in advance. Edit the server and add that app's client ID under Sign-in app.");
     }
     const response = await fetch(meta.registrationEndpoint, {
@@ -711,7 +712,7 @@ export class McpOAuthManager {
     if (!match) {
       response.setHeader("Cache-Control", "no-store");
       response.setHeader("Content-Type", "text/plain; charset=utf-8");
-      response.writeHead(400).end("Invalid sign-in callback. Return to OpenMausBot and try again.");
+      response.writeHead(400).end(`Invalid sign-in callback. Return to ${productName()} and try again.`);
       return;
     }
     void this.callback(match, request, response);
@@ -777,12 +778,12 @@ export class McpOAuthManager {
       if (request.headers.host !== expected.host || !request.url?.startsWith("/")) throw new Error("host");
       callback = new URL(request.url, flow.redirectUri);
     } catch {
-      response.writeHead(400).end("Invalid sign-in callback. Return to OpenMausBot and try again.");
+      response.writeHead(400).end(`Invalid sign-in callback. Return to ${productName()} and try again.`);
       return;
     }
     const answer = request.method === "GET"
       ? await this.answer(flow, callback)
-      : { status: 400, text: "Invalid or expired sign-in. Return to OpenMausBot and try again." };
+      : { status: 400, text: `Invalid or expired sign-in. Return to ${productName()} and try again.` };
     response.writeHead(answer.status).end(answer.text);
   }
 
@@ -792,9 +793,9 @@ export class McpOAuthManager {
       await this.acceptCallback(flow, callback);
       return flow.status.phase === "failed"
         ? { status: 400, text: `${flow.status.message} You can close this tab.` }
-        : { status: 200, text: "Signed in. You can close this tab and return to OpenMausBot." };
+        : { status: 200, text: `Signed in. You can close this tab and return to ${productName()}.` };
     } catch (error) {
-      return { status: error instanceof McpSignInError ? error.status : 400, text: "Invalid or expired sign-in. Return to OpenMausBot and try again." };
+      return { status: error instanceof McpSignInError ? error.status : 400, text: `Invalid or expired sign-in. Return to ${productName()} and try again.` };
     }
   }
 

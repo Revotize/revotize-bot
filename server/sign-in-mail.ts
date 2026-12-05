@@ -2,6 +2,8 @@
 // service. A code is 8 digits, works once for ten minutes and for five tries, and only its hash is kept, in memory.
 import { createHash, randomInt, timingSafeEqual } from "node:crypto";
 
+import { productName } from "./brand.ts";
+
 export const SIGNIN_CODE_TTL_MS = 10 * 60_000;
 export const SIGNIN_CODE_RESEND_MS = 30_000;
 export const SIGNIN_CODE_TRIES = 5;
@@ -78,8 +80,8 @@ export function createSignInMail(options: { url: string; from?: string; now?: ()
       pending.set(email, entry);
       try {
         await (await transport).sendMail({
-          from: sender, to: email, subject: target ? `Your MausBot sign-in code for ${target}` : "Your MausBot sign-in code",
-          text: `Your code to sign in to ${target ?? "MausBot"} is\n\n    ${code.slice(0, 4)} ${code.slice(4)}\n\nIt works once, for the next ten minutes.\n`
+          from: sender, to: email, subject: target ? `Your ${productName()} sign-in code for ${target}` : `Your ${productName()} sign-in code`,
+          text: `Your code to sign in to ${target ?? productName()} is\n\n    ${code.slice(0, 4)} ${code.slice(4)}\n\nIt works once, for the next ten minutes.\n`
             + "If you did not ask to sign in, ignore this email: nobody gets in without the code.\n",
         });
       } catch (error) {

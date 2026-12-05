@@ -50,8 +50,8 @@ describe("the move MCP a Bot in Grok Bot talks to", () => {
     for (const [asked, given] of [["2025-06-18", "2025-06-18"], ["2025-03-26", "2025-03-26"], ["2024-11-05", "2024-11-05"], ["1999-01-01", "2025-06-18"], [undefined, "2025-06-18"]]) {
       expect(await moveMcp(rpc("initialize", { protocolVersion: asked, capabilities: {} }), to)).toMatchObject({
         status: 200,
-        body: { jsonrpc: "2.0", id: 1, result: { protocolVersion: given, capabilities: { tools: {} }, serverInfo: { name: "MausBot" },
-          instructions: expect.stringContaining("when a tool says MausBot isn't open, ask the person to open it, then call the tool again.") } },
+        body: { jsonrpc: "2.0", id: 1, result: { protocolVersion: given, capabilities: { tools: {} }, serverInfo: { name: "Revotize Bot" },
+          instructions: expect.stringContaining("when a tool says Revotize Bot isn't open, ask the person to open it, then call the tool again.") } },
       });
     }
     expect(await moveMcp(rpc("notifications/initialized", undefined, null), to)).toEqual({ status: 202 });
@@ -69,7 +69,7 @@ describe("the move MCP a Bot in Grok Bot talks to", () => {
     expect(tools.find((tool) => tool.name === "send_export")!.description).toMatch(/\{name, title, instructions, memories, user_facts, handover, skills, routines, apps\}.*`handover` is the Bot's handover note.*for each project or ongoing piece of work, what it is, where it stands, the next steps, open questions, decisions made, and the files it uses.*under 100 lines/);
     const to = link();
     expect((await call(to, "send_export", { document: document("Tango", { instructions: "Dance.", handover: `Renewals: waiting on legal. Key ${TOKEN}` }) })).text)
-      .toBe("Arrived in MausBot. Tango: 0 skills, 0 routines, 0 memories, its handover note. The person can now import it in MausBot, under Settings → Import & export.");
+      .toBe("Arrived in Revotize Bot. Tango: 0 skills, 0 routines, 0 memories, its handover note. The person can now import it in Revotize Bot, under Settings → Import & export.");
     expect(parseGrokExport(to.inbox.arrivals[0]!.text)[0]!.handover).toMatch(/^Renewals: waiting on legal\. Key (?!sk-abcdefghij)/);
     expect((await call(to, "send_export", { document: document("Maus", { instructions: "Squeak." }) })).text).toContain("Maus: 0 skills, 0 routines, 0 memories. Left out: its handover note.");
   });
@@ -81,23 +81,23 @@ describe("the move MCP a Bot in Grok Bot talks to", () => {
     expect(manifest.tools).toEqual(listed.result);
     expect({ ...manifest.initialize, protocolVersion: manifest.versions[0] }).toEqual(greeted.result);
     expect(manifest.versions).toEqual(["2025-06-18", "2025-03-26", "2024-11-05"]);
-    expect(manifest.offline).toEqual({ isError: true, content: [{ type: "text", text: expect.stringContaining("MausBot isn't open on the person's computer") }] });
-    expect(manifest.late).toEqual({ isError: true, content: [{ type: "text", text: expect.stringContaining("MausBot didn't answer in time") }] });
+    expect(manifest.offline).toEqual({ isError: true, content: [{ type: "text", text: expect.stringContaining("Revotize Bot isn't open on the person's computer") }] });
+    expect(manifest.late).toEqual({ isError: true, content: [{ type: "text", text: expect.stringContaining("Revotize Bot didn't answer in time") }] });
     expect(JSON.stringify(manifest)).not.toMatch(/address changes|new link/);
     expect(moveBusy(4)).toMatchObject({ status: 200, body: { id: 4, result: { isError: true } } });
   });
 
   it("keeps a sent Bot as the importer reads it, whether it came as an object or as JSON text, and counts it in the status", async () => {
     const to = link();
-    expect((await call(to, "move_status")).text).toBe("Connected to MausBot. 0 Bots, 0 pages and 0 files received so far and waiting for the person to import. This link stays on until the person turns it off, and its address never changes. To move a Bot, send it in this order: its setup with send_export, one Bot per call, with its handover note; then each of its pages with send_page; then each of its files with send_file. To have MausBot do something, call hand_off_task.");
-    expect((await call(link(place().host), "move_status")).text).toContain("MausBot's bots: MausBot (Chief of Staff); Scout.");
+    expect((await call(to, "move_status")).text).toBe("Connected to Revotize Bot. 0 Bots, 0 pages and 0 files received so far and waiting for the person to import. This link stays on until the person turns it off, and its address never changes. To move a Bot, send it in this order: its setup with send_export, one Bot per call, with its handover note; then each of its pages with send_page; then each of its files with send_file. To have Revotize Bot do something, call hand_off_task.");
+    expect((await call(link(place().host), "move_status")).text).toContain("Revotize Bot's bots: MausBot (Chief of Staff); Scout.");
     const crowd: MoveHost = { ...place().host, bots: () => Array.from({ length: 34 }, (_, index) => ({ name: `Bot ${index}` })) };
     expect((await call(link(crowd), "move_status")).text).toMatch(/Bot 29; and 4 more\.$/);
     const sent = await call(to, "send_export", { document: {
       ...document("Tango", { memories: ["likes cheese", `the key is ${TOKEN}`], skills: [{ name: "Greet", instructions: "Say hello." }, { name: "Empty" }], extra: { anything: 1 } }),
       stray: "x",
     } });
-    expect(sent).toEqual({ refused: false, text: "Arrived in MausBot. Tango: 1 skill, 0 routines, 2 memories. Left out: 1 skill without instructions and its handover note. Send those again with their full text if the Bot has it. The person can now import it in MausBot, under Settings → Import & export." });
+    expect(sent).toEqual({ refused: false, text: "Arrived in Revotize Bot. Tango: 1 skill, 0 routines, 2 memories. Left out: 1 skill without instructions and its handover note. Send those again with their full text if the Bot has it. The person can now import it in Revotize Bot, under Settings → Import & export." });
     expect((await call(to, "send_export", { document: JSON.stringify(document("Maus")) })).refused).toBe(false);
     expect((await call(to, "send_export", { document: document("tango", { memories: ["more"] }) })).refused).toBe(false);
 
@@ -153,7 +153,7 @@ describe("the move MCP a Bot in Grok Bot talks to", () => {
   it("takes a Bot's page as a page file that compiles, beside its original, and counts it in the status", async () => {
     const to = link();
     const sent = await call(to, "send_page", { bot: "  New Bot   1731b8e0 ", title: " Sales\ndashboard ", page: PAGE, source: GROK_SOURCE });
-    expect(sent).toEqual({ refused: false, text: "Arrived in MausBot: the page \"Sales dashboard\" for New Bot 1731b8e0. The person imports it in MausBot, under Settings → Import & export, and it opens in New Bot 1731b8e0's Library." });
+    expect(sent).toEqual({ refused: false, text: "Arrived in Revotize Bot: the page \"Sales dashboard\" for New Bot 1731b8e0. The person imports it in Revotize Bot, under Settings → Import & export, and it opens in New Bot 1731b8e0's Library." });
     expect((await call(to, "send_page", { bot: "Tango", title: "Notes", page: PAGE })).refused).toBe(false);
     expect(to.inbox.assets).toEqual([
       { seq: 1, at: 7, kind: "page", bot: "New Bot 1731b8e0", title: "Sales dashboard", page: PAGE, source: GROK_SOURCE },
@@ -199,7 +199,7 @@ describe("the move MCP a Bot in Grok Bot talks to", () => {
   it("takes a Bot's file as text or as base64, one of the two, and counts it in the status", async () => {
     const to = link();
     const picture = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 255, 1]);
-    expect(await call(to, "send_file", { bot: "Tango", path: "./reports/2026/summary.md", text: "# Summary" })).toEqual({ refused: false, text: "Arrived in MausBot: reports/2026/summary.md for Tango." });
+    expect(await call(to, "send_file", { bot: "Tango", path: "./reports/2026/summary.md", text: "# Summary" })).toEqual({ refused: false, text: "Arrived in Revotize Bot: reports/2026/summary.md for Tango." });
     expect((await call(to, "send_file", { bot: "Tango", path: "logo.png", base64: `${picture.toString("base64").slice(0, 4)}\n${picture.toString("base64").slice(4)}` })).refused).toBe(false);
     expect((await call(to, "send_file", { bot: "Tango", path: "empty.txt", text: "" })).refused).toBe(false);
     expect(to.inbox.assets).toEqual([
@@ -252,7 +252,7 @@ describe("the move MCP a Bot in Grok Bot talks to", () => {
   it("stops taking pages and files at a thousand, and at sixty-four megabytes, apart from the room for Bots", async () => {
     const full = link();
     for (let count = 0; count < MOVE_MAX_ASSETS; count += 1) expect(full.inbox.addAsset({ kind: "file", at: 1, bot: "Tango", path: `f${count}.txt`, data: Buffer.from("x") })).toBe(true);
-    expect(await call(full, "send_file", { bot: "Tango", path: "one-more.txt", text: "x" })).toEqual({ refused: true, text: expect.stringContaining("taken all the pages and files it can hold. Tell the person to import what has arrived in MausBot, then send the rest.") });
+    expect(await call(full, "send_file", { bot: "Tango", path: "one-more.txt", text: "x" })).toEqual({ refused: true, text: expect.stringContaining("taken all the pages and files it can hold. Tell the person to import what has arrived in Revotize Bot, then send the rest.") });
     expect(await call(full, "send_page", { bot: "Tango", title: "One more", page: PAGE })).toMatchObject({ refused: true, text: expect.stringContaining("taken all the pages and files it can hold") });
     expect((await call(full, "send_file", { bot: "Tango", path: "f3.txt", text: "sent again" })).refused).toBe(false);
     expect((await call(full, "send_export", { document: document("Tango") })).refused).toBe(false);
@@ -295,7 +295,7 @@ describe("the move MCP a Bot in Grok Bot talks to", () => {
     const { host, asked } = place();
     const to = link(host);
     const made = await call(to, "hand_off_task", { task: "  Draft the launch post  ", from: " Claude Code ", to_bot: " Scout\n", context: "It ships Friday." });
-    expect(made).toEqual({ refused: false, text: 'Handed to MausBot in MausBot as "From Claude Code: Draft the launch pos". task_id: task_1. Read the result with task_status and this task_id. MausBot asks the person directly, in MausBot, if it needs an approval or an answer.' });
+    expect(made).toEqual({ refused: false, text: 'Handed to MausBot in Revotize Bot as "From Claude Code: Draft the launch pos". task_id: task_1. Read the result with task_status and this task_id. Revotize Bot asks the person directly, in Revotize Bot, if it needs an approval or an answer.' });
     expect(asked).toEqual([{ task: "Draft the launch post", from: "Claude Code", toBot: "Scout", context: "It ships Friday." }]);
     await call(to, "hand_off_task", { task: "Just this" });
     expect(asked[1]).toEqual({ task: "Just this" });
@@ -365,13 +365,13 @@ describe("the move MCP a Bot in Grok Bot talks to", () => {
     await call(to, "hand_off_task", { task: "Draft" });
     const read = async (args: Record<string, unknown> = {}) => (await call(to, "task_status", { task_id: "task_1", ...args }));
     expect(await read()).toEqual({ refused: false, text: '"From an outside agent: Draft" is being worked on. On it: MausBot, Scout. Call task_status again; wait_seconds up to 25 holds the answer until something changes.' });
-    expect((await read({ wait_seconds: 10 })).text).toBe('"From an outside agent: Draft" is waiting for the person. MausBot asks: May I post it to the blog? Only the person can answer, and they answer in MausBot: tell them to open MausBot. Then call task_status again. On it: MausBot, Scout.');
+    expect((await read({ wait_seconds: 10 })).text).toBe('"From an outside agent: Draft" is waiting for the person. Revotize Bot asks: May I post it to the blog? Only the person can answer, and they answer in Revotize Bot: tell them to open Revotize Bot. Then call task_status again. On it: MausBot, Scout.');
     const done = (await read({ wait_seconds: 900 })).text;
     expect(done).toMatch(/^"From an outside agent: Draft" is done\. On it: MausBot, Scout\.\n\nResult:\nPosted\. x+$/);
     expect(done.split("Result:\n")[1]).toHaveLength(4_000);
-    expect((await read({ wait_seconds: -3 })).text).toContain("MausBot gave no reply text");
-    expect((await read({ wait_seconds: "soon" })).text).toBe("\"From an outside agent: Draft\" failed: MausBot's engine stopped unexpectedly On it: MausBot, Scout. The person can open it in MausBot, or you can hand it off again.");
-    expect((await read()).text).toBe('"From an outside agent: Draft" was stopped in MausBot. On it: MausBot, Scout.\n\nResult:\nHalf a draft.');
+    expect((await read({ wait_seconds: -3 })).text).toContain("Revotize Bot gave no reply text");
+    expect((await read({ wait_seconds: "soon" })).text).toBe("\"From an outside agent: Draft\" failed: MausBot's engine stopped unexpectedly On it: MausBot, Scout. The person can open it in Revotize Bot, or you can hand it off again.");
+    expect((await read()).text).toBe('"From an outside agent: Draft" was stopped in Revotize Bot. On it: MausBot, Scout.\n\nResult:\nHalf a draft.');
     expect(waits).toEqual([0, 10_000, 25_000, 0, 0, 0]);
   });
 

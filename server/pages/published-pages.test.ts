@@ -66,13 +66,14 @@ describe("publishing a page", () => {
     expect(f.cards).toEqual([]);
   });
 
-  it("says publishing isn't available on a self-hosted server, never \"sign in\", since it has no Settings sign-in to hand over", async () => {
+  it("keeps the page on a self-hosted server with no MausBot account, never \"sign in\", and serves it at /p/<id>/", async () => {
     const f = setup({ selfHosted: true });
     writeSite(join(f.work, "site"));
     const outcome = await f.publish({ path: "site" });
-    expect(outcome).toEqual({ status: 503, text: "Publishing pages isn't available on self-hosted servers yet." });
+    expect(outcome.status).toBe(200);
+    expect(outcome.card?.url).toMatch(/^https:\/\/cloud\.example\.test\/p\/[a-f0-9]{32}\/$/);
     expect(f.service.minted).toEqual([]);
-    expect(f.cards).toEqual([]);
+    expect(f.cards).toHaveLength(1);
   });
 
   it("says publishing isn't turned on yet, never \"sign in\", when this signed-in desktop's Admin offers no pages", async () => {

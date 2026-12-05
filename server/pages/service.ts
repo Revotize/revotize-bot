@@ -6,6 +6,8 @@ import { createPagesInternalRoutes, createPublishedPageRoutes } from "../routes/
 import type { Store } from "../store.ts";
 import { applyIncludedPagesMessage, pagesAccess, pagesNotOffered } from "./access.ts";
 import { createPagesClient } from "./client.ts";
+import { createLocalPagesClient, LocalPages, localPagesForced } from "./local.ts";
+import { serveLocalPage } from "../routes/local-pages.ts";
 import { PublishedPageFiles } from "./owner-files.ts";
 import { createOwnerPageLinks } from "./owner-links.ts";
 import { createPagePublisher } from "./publisher.ts";
@@ -31,6 +33,9 @@ export function createPublishedPages(options: {
   liveRoots?(botId: string, threadId: string): readonly string[] | null;
   paused?(): boolean;
   fetch?: typeof fetch;
+  /** Public pages are kept on this server and served at /p/<id>/; by default with `OMB_LOCAL_PAGES=1`, or on a
+   * self-hosted server signed in to no MausBot account. */
+  localPages?: boolean;
   apps?: {
     chat: Pick<ChatApps, "publishablePage" | "showPublishedPage">;
     store: Pick<Store, "botByThread" | "groupByThread" | "messagesFor" | "patchMessage">;
@@ -39,9 +44,13 @@ export function createPublishedPages(options: {
   const store = new PagesStore(options.dataDir);
   const files = new PublishedPageFiles(join(options.dataDir, "owner-pages"));
   const links = createOwnerPageLinks({ files, ownerPage: (pageId) => store.get(pageId)?.visibility === "owner", ...(options.pageOrigin ? { pageOrigin: options.pageOrigin } : {}) });
-  const client = createPagesClient({ access: () => pagesAccess(options.cloudHome), notOffered: () => pagesNotOffered(options.cloudHome),
+  const remote = createPagesClient({ access: () => pagesAccess(options.cloudHome), notOffered: () => pagesNotOffered(options.cloudHome),
     selfHosted: options.selfHosted === true,
     ...(options.fetch ? { fetch: options.fetch } : {}) });
+  const localPages = new LocalPages(join(options.dataDir, "pages"));
+  const forced = options.localPages ?? localPagesForced();
+  const client = createLocalPagesClient({ pages: localPages, remote, origin: () => options.pageOrigin?.() ?? null,
+    useLocal: () => forced || (options.selfHosted === true && !pagesAccess(options.cloudHome)) });
   const apps = options.apps;
   const pageRow = (threadId: string, messageId: string) => apps?.store.messagesFor(threadId).find((message) => message.id === messageId && message.kind === "app");
   // A page card keeps its own text, the page's: only the card's link changes.
@@ -67,7 +76,7 @@ export function createPublishedPages(options: {
     store, files, publisher, internal: createPagesInternalRoutes(publisher),
     routes: createPublishedPageRoutes(publisher, appPages, {
       servePage: links.servePage, openUrl: links.openUrl, ownerOnly: (pageId) => store.get(pageId)?.visibility === "owner", ...(options.sessionLive ? { sessionLive: options.sessionLive } : {}) }),
-    serveFile: (req: IncomingMessage, res: ServerResponse, path: string, method: string) => links.serve(req, res, path, method),
+    serveFile: (req: IncomingMessage, res: ServerResponse, path: string, method: string) => serveLocalPage(localPages, req, res, path, method) || links.serve(req, res, path, method),
     receive: applyIncludedPagesMessage,
     /** publish_page's card as the page itself, inline; null when it can't be shown so (the caller posts the link). */
     show: (args: Parameters<ChatApps["showPublishedPage"]>[0]) => apps?.chat.showPublishedPage(args) ?? null,

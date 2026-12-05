@@ -1,4 +1,5 @@
 import { en, type LocaleKey } from "@/locales";
+import { productName } from "@/lib/brand";
 import { activeLocale, intlLocale, t, tFromServer } from "@/lib/i18n";
 import type { Message } from "@/state/store";
 import { formatServerText, isReferenceParam, type ServerTextParams } from "../../shared/server-text";
@@ -56,8 +57,8 @@ export function activityText(tool: NoticeTool, english: string): string {
 const LINE_PREFIXES = ["routines.server.", "chat.notice."];
 
 function englishParams(params: ServerTextParams | undefined): ServerTextParams {
-  return Object.fromEntries(Object.entries(params ?? {}).map(([name, value]) =>
-    [name, isReferenceParam(name, value) && Object.hasOwn(en, value) ? en[value as LocaleKey] : value]));
+  return { app: productName(), ...Object.fromEntries(Object.entries(params ?? {}).map(([name, value]) =>
+    [name, isReferenceParam(name, value) && Object.hasOwn(en, value) ? en[value as LocaleKey] : value])) };
 }
 
 /** A routine's stored line (`checkTroubleCode`, a run's `outputCode`, `errorCode`, `attentionCode`) in the reader's

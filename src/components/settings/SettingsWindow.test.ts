@@ -74,7 +74,7 @@ describe("the Settings window", () => {
     const account = render("account");
     expect(account).toContain("Your Revotize Bot account");
     expect(account).not.toContain("Same on every place");
-    expect(render("appearance")).toContain("MausBot on this device");
+    expect(render("appearance")).toContain("Revotize Bot on this device");
   });
 
   const SIMPLE_NAV = ["overview", "devices", "ai", "vault", "usage", "transfer", "features", "account", "plan", "app", "appearance", "privacy"];

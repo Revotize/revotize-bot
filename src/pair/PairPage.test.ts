@@ -9,6 +9,7 @@ vi.mock("../components/DesktopWorkspaceSwitcher", () => ({ DesktopWorkspaceSwitc
 import { backToComputer, codeProblem, codeReady, noCodeHint, openInAppLink, ownComputer, PairPage, pairIntro, pairsAutomatically, pairTitle, phoneBrowser, TeamLeftPage, teamPage, unencryptedPublic } from "./PairPage";
 import en from "../locales/en.json";
 import type { EnvironmentDescriptor } from "../lib/session";
+import { PRODUCT_NAME } from "../../shared/product-name";
 
 const code = "ABCD-EFGH-JK23";
 const androidChrome = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36";
@@ -33,7 +34,7 @@ it("opening My Cloud from the app needs no click and no code to type", async () 
   vi.stubGlobal("window", { ogb: { workspaces: {} } });
   f.pair.mockResolvedValue({ ok: true });
   const html = render(code);
-  expect(html).toContain("Connecting to this MausBot…");
+  expect(html).toContain(`Connecting to this ${PRODUCT_NAME}…`);
   expect(html).not.toContain("Pairing code"); expect(html).not.toContain("<form");
   f.effects[0](); await flush();
   expect(f.pair).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ code }));
@@ -77,8 +78,8 @@ it("a browser keeps the code in the form for the person to confirm", () => {
 
 it("My Cloud says where its connection starts, never 'the code shown on the server'", () => {
   const cloud = pairIntro({ mode: "code", sent: false, email: "", cloudHome: true });
-  expect(cloud).toContain(`choose ${en["cloudHome.connect"]} in the MausBot app`);
-  expect(cloud).toContain(`Settings → ${en["settings.section.cloudAccount"]}`);
+  expect(cloud).toContain(`choose ${en["cloudHome.connect"]} in the ${PRODUCT_NAME} app`);
+  expect(cloud).toContain(`Settings → ${en["settings.section.cloudAccount"].replace("{app}", PRODUCT_NAME)}`);
   expect(cloud).toContain("on your Plan page");
   expect(cloud).not.toContain("from the server");
   expect(pairIntro({ mode: "code", sent: false, email: "", cloudHome: false })).toContain("from the server");
@@ -90,7 +91,7 @@ it("a team's Cloud is called by the team's name, a person's own Cloud My Cloud",
   expect(pairTitle(descriptor({ cloudHome: true, cloudTeam: true }), "code")).toBe("Acme Labs");
   expect(pairTitle(descriptor({ cloudHome: true }), "code")).toBe("My Cloud");
   expect(pairTitle(descriptor({}), "email")).toBe("Sign in to Acme Labs");
-  expect(pairTitle(null, "code")).toBe("Connect to this MausBot");
+  expect(pairTitle(null, "code")).toBe(`Connect to this ${PRODUCT_NAME}`);
 });
 
 it("without a code: the command where it works, the app's Settings where the app runs the server, never a command it refuses", () => {
@@ -148,7 +149,7 @@ it("a team's Cloud whose session ended offers the way back through MausBot Cloud
   expect(teamPage(team, null), "never told before sign-in").toBeNull();
   for (const bad of ["javascript:alert(1)", "http://evil.example/cloud", "https://u:p@cloud.example/x", "https://cloud.example/x#signin=1", "nope"]) expect(teamPage(team, bad)).toBeNull();
   expect(teamPage({ ...team, capabilities: { remoteSessions: true, cloudHome: true } } as unknown as EnvironmentDescriptor, "https://cloud.openmausbot.com/cloud/team/t1"), "a My Cloud has no team page").toBeNull();
-  expect(en["pair.team.open"].replace("{team}", "Acme")).toBe("Open Acme with MausBot Cloud");
+  expect(en["pair.team.open"].replace("{team}", "Acme").replace("{app}", PRODUCT_NAME)).toBe(`Open Acme with ${PRODUCT_NAME} Cloud`);
 });
 
 it("a team's page whose person is no longer in the team says so in one sentence, with nothing to sign in to", () => {

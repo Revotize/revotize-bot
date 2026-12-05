@@ -32,7 +32,7 @@ export function ToolPageHeader({ backLabel, onBack, backRef, besideSidebar = tru
   const { capabilities } = useDesktopCapabilities();
   const macInset = useMacInset();
   return (
-    <header className={cn("shrink-0 border-b border-hairline/35 bg-app py-3 pr-4", macInset && !windowFramed(capabilities) && !besideSidebar ? "pl-[86px]" : besideSidebar ? "pl-12 md:pl-4" : "pl-4")} style={macInset ? DRAG : undefined}>
+    <header className={cn("shrink-0 border-b border-hairline/35 bg-app py-3 pr-4", macInset && !windowFramed(capabilities) && !besideSidebar ? "pl-[86px]" : besideSidebar ? "pl-14 md:pl-4" : "pl-4")} style={macInset ? DRAG : undefined}>
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" ref={backRef} onClick={onBack} aria-label={backLabel} title={backLabel} data-tool-page-back=""
           className={cn("flex size-9 shrink-0 items-center justify-center rounded-lg text-ink-secondary hover:bg-raised hover:text-ink", besideSidebar && "max-md:hidden")}

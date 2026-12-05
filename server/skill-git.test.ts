@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { fetchSkillFromSource } from "./skill-fetch.ts";
-import { fetchSkillsFromGit, isPrivateAddress, looksLikeGitSource, parseGitSkillSource, skillDirsIn } from "./skill-git.ts";
+import { fetchSkillsFromGit, gitEnvironment, isPrivateAddress, looksLikeGitSource, parseGitSkillSource, skillDirsIn } from "./skill-git.ts";
 import { skillsLibraryEnabled } from "./skill-library.ts";
 
 const SKILL = (name: string) => `---\nname: ${name}\ndescription: Does ${name} things.\n---\n\n# ${name}\n`;
@@ -109,5 +109,14 @@ describe("OMB_SKILLS_LIBRARY", () => {
     expect(skillsLibraryEnabled({}, { OMB_SKILLS_LIBRARY: "1" })).toBe(true);
     expect(skillsLibraryEnabled({}, { OMB_SKILLS_LIBRARY: "0" })).toBe(false);
     expect(skillsLibraryEnabled({ features: { skillsLibrary: true } }, {})).toBe(true);
+  });
+});
+
+describe("git's environment", () => {
+  it("runs git on the server's program PATH, not only the one it was started with", () => {
+    const env = gitEnvironment(["/opt/extra/bin", "/usr/bin"].join(":"));
+    expect(env.PATH).toBe("/opt/extra/bin:/usr/bin");
+    expect(env.GIT_TERMINAL_PROMPT).toBe("0");
+    expect(env.GIT_ASKPASS).toBe("");
   });
 });

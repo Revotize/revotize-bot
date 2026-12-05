@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { SKILL_FILE_MAX_BYTES } from "../shared/skill-md.ts";
+import { augmentedPath } from "./env-path.ts";
 import type { FetchedSkill } from "./skill-fetch.ts";
 import { planSkillFolder, type FolderEntry } from "./skill-folder.ts";
 
@@ -105,14 +106,14 @@ async function defaultResolve(host: string): Promise<string[]> {
 
 class GitError extends Error {}
 
+/** The environment git runs in: the server's full program PATH, as every other CLI it starts gets, with prompts off. */
+export function gitEnvironment(path: string = augmentedPath()): NodeJS.ProcessEnv {
+  return { ...process.env, PATH: path, GIT_TERMINAL_PROMPT: "0", GIT_ASKPASS: "", SSH_ASKPASS: "", GIT_LFS_SKIP_SMUDGE: "1", GIT_LITERAL_PATHSPECS: "1", GIT_CONFIG_NOSYSTEM: "1", LC_ALL: "C" };
+}
+
 function runGit(args: string[], cwd: string, signal: AbortSignal, watch?: () => string | null): Promise<string> {
   return new Promise((resolve, reject) => {
-    const child = spawn("git", args, {
-      cwd,
-      stdio: ["ignore", "pipe", "pipe"],
-      windowsHide: true,
-      env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_ASKPASS: "", SSH_ASKPASS: "", GIT_LFS_SKIP_SMUDGE: "1", GIT_LITERAL_PATHSPECS: "1", GIT_CONFIG_NOSYSTEM: "1", LC_ALL: "C" },
-    });
+    const child = spawn("git", args, { cwd, stdio: ["ignore", "pipe", "pipe"], windowsHide: true, env: gitEnvironment() });
     const out: Buffer[] = [];
     let err = "";
     let failure: Error | null = null;

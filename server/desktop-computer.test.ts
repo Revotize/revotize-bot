@@ -48,12 +48,12 @@ describe("this computer, only for the desktop app's own server", () => {
     expect(desktop.connection()).toBeNull();
     expect(desktop.unavailableReason()).toBe(reason);
     expect(thisComputerNotReady(desktop, "darwin")).toBe(
-      `OpenMausBot can't use this computer yet — ${reason}. Relaunch OpenMausBot after granting the missing macOS permission.`,
+      `Revotize Bot can't use this computer yet — ${reason}. Relaunch Revotize Bot after granting the missing macOS permission.`,
     );
     expect(desktop.receive({ type: DESKTOP_COMPUTER_GRANT, connection: null })).toBe(true);
     expect(desktop.connection()).toBeNull();
     expect(desktop.granted()).toBe(true);
-    expect(thisComputerNotReady(desktop)).toBe("OpenMausBot can't use this computer yet — make sure OpenMausBot has the permissions it asks for, then restart it");
+    expect(thisComputerNotReady(desktop)).toBe("Revotize Bot can't use this computer yet — make sure Revotize Bot has the permissions it asks for, then restart it");
   });
 
   it("decodes again on every use, so a Linux driver that stopped is no longer used", () => {

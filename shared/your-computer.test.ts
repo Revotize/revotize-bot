@@ -5,6 +5,8 @@ import {
   cleanAppName,
   cleanSiteName,
   describeComputerCall,
+  isThisComputerNotReady,
+  THIS_COMPUTER_NOT_READY,
   YOUR_COMPUTER_WORDS,
   yourComputerQuestion,
   yourComputerText,
@@ -53,5 +55,14 @@ describe("the one-time question before a bot uses the person's own computer", ()
 
   it("matches the words the app shows, key for key", () => {
     for (const [key, text] of Object.entries(YOUR_COMPUTER_WORDS)) expect((en as Record<string, string>)[key], key).toBe(text);
+  });
+});
+
+describe("this computer not ready", () => {
+  it("recognizes the product's prefix and the one already stored under the upstream name", () => {
+    expect(THIS_COMPUTER_NOT_READY).toBe("Revotize Bot can't use this computer yet — ");
+    expect(isThisComputerNotReady(`${THIS_COMPUTER_NOT_READY}Accessibility required`)).toBe(true);
+    expect(isThisComputerNotReady("OpenMausBot can't use this computer yet — Accessibility required")).toBe(true);
+    expect(isThisComputerNotReady("Accessibility required")).toBe(false);
   });
 });

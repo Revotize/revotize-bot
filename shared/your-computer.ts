@@ -2,6 +2,8 @@
 // level, Full access included: before a bot first touches it in a turn, the person is asked once, in these words. The
 // English mirrors src/locales/en.json `approval.yourComputer.*` exactly (a test holds them together): the server has no i18n.
 
+import { PRODUCT_NAME } from "./product-name.ts";
+
 /** What a bot's first call on the person's computer names, cleaned for a sentence they read. */
 export interface YourComputerCall {
   /** The app's everyday name: "Chrome", "Safari", "Keynote". */
@@ -28,7 +30,14 @@ export type YourComputerKey = keyof typeof YOUR_COMPUTER_WORDS;
 export const YOUR_COMPUTER_TOOL = "use_your_computer";
 
 /** A failed turn's line starts with this when the desktop app's own driver is not ready; the app adds the permission fix. */
-export const THIS_COMPUTER_NOT_READY = "OpenMausBot can't use this computer yet — ";
+export const THIS_COMPUTER_NOT_READY = `${PRODUCT_NAME} can't use this computer yet — `;
+
+const STORED_UPSTREAM_NOT_READY = "OpenMausBot can't use this computer yet — ";
+
+/** Whether a failed turn's line, new or already stored under the upstream name, starts with the not-ready prefix. */
+export function isThisComputerNotReady(message: string): boolean {
+  return message.startsWith(THIS_COMPUTER_NOT_READY) || message.startsWith(STORED_UPSTREAM_NOT_READY);
+}
 
 /** What a bot is told when the computer-control helper dies under it: the app restarts the helper by itself. */
 export const COMPUTER_HELPER_STOPPED =

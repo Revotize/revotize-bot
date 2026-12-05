@@ -57,9 +57,9 @@ export function thisComputerNotReady(desktop: DesktopComputer = desktopComputer,
     return `Only the ${PRODUCT_NAME} app on this computer can let a bot use it. Open the app here, or let the bot work in its own browser or on a cloud desktop instead.`;
   }
   const reason = desktop.unavailableReason();
-  if (!reason) return `${THIS_COMPUTER_NOT_READY}make sure OpenMausBot has the permissions it asks for, then restart it`;
+  if (!reason) return `${THIS_COMPUTER_NOT_READY}make sure ${PRODUCT_NAME} has the permissions it asks for, then restart it`;
   const permission = platform === "darwin" && /(?:Screen Recording|Accessibility).*required/i.test(reason);
-  return `${THIS_COMPUTER_NOT_READY}${reason}${permission ? ". Relaunch OpenMausBot after granting the missing macOS permission." : ""}`;
+  return `${THIS_COMPUTER_NOT_READY}${reason}${permission ? `. Relaunch ${PRODUCT_NAME} after granting the missing macOS permission.` : ""}`;
 }
 
 export function thisComputerNotReadyError(desktop: DesktopComputer = desktopComputer, platform: NodeJS.Platform = process.platform): Error {

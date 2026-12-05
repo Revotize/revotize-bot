@@ -123,6 +123,23 @@ Each key goes only to its own provider; a missing key is never borrowed from
 another one. Signing in to a ChatGPT, Claude, Gemini, Grok Build or Copilot
 subscription does not give API access, so it does not configure any of these.
 
+### OpenRouter from the environment
+
+A server with no image provider saved in `config.json` can pick OpenRouter
+from its environment:
+
+```sh
+OMB_IMAGE_PROVIDER=openrouter
+OMB_IMAGE_MODEL=google/gemini-2.5-flash-image   # optional; this is the default
+```
+
+The key is the OpenRouter connection's (`openrouter.key`,
+`OMB_OPENROUTER_API_KEY`). A provider saved in Settings (`imageGen.primary` or
+`imageGen.provider`) always wins over these. A model that is not a plain
+model ID, or looks like an API key, is replaced by the default model. Any
+other `OMB_IMAGE_PROVIDER` value is ignored. Neither name reaches a bot's
+box.
+
 ## Engines with their own image tool
 
 Codex can make images under the person's own sign-in, with no provider set

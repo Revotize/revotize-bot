@@ -1,0 +1,29 @@
+{
+  "id": "ad-creative",
+  "name": "Ad Creative",
+  "version": "1.0.0",
+  "description": "Turn a brief into Meta-ready ad creatives: three hook angles, an image per placement, copy within Meta's limits, and a matching pre-lander for every ad.",
+  "defaultEnabled": true,
+  "triggerTerms": [
+    "ad-creative",
+    "an ad for",
+    "an ad about",
+    "facebook ads",
+    "facebook ad creative",
+    "instagram ads",
+    "meta ads",
+    "meta ad creative",
+    "linkedin ads",
+    "tiktok ads",
+    "banner ads",
+    "paid ads",
+    "paid social",
+    "advertisement",
+    "advertising creative",
+    "creatives for",
+    "hook angles",
+    "pre-lander",
+    "prelander"
+  ],
+  "requiredCapabilities": []
+}

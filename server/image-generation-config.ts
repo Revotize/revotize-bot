@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { IMAGE_COMPLEXITIES, IMAGE_PROVIDERS, looksLikeApiKey, normalizeImageGenerationUrl, type ImageGenerationConfig } from "../shared/image-generation.ts";
+import { IMAGE_COMPLEXITIES, IMAGE_DEFAULT_MODELS, IMAGE_PROVIDERS, looksLikeApiKey, normalizeImageGenerationUrl, type ImageGenerationConfig, type ImageSlotConfig } from "../shared/image-generation.ts";
 
 const imageModelIdSchema = z.string().trim().max(200).refine(
   (value) => !["\r", "\n", "\0"].some((character) => value.includes(character)),
@@ -79,9 +79,19 @@ export function keepKeysOutOfImageModels(disk: Record<string, unknown>, patch: z
   };
 }
 
-/** The saved image settings with the keys the environment sets laid over them. */
+/** `OMB_IMAGE_PROVIDER=openrouter` with an optional `OMB_IMAGE_MODEL`: the base image slot when config.json saves none. The key
+ * is the OpenRouter connection's. A model that is not a plain ID, or looks like a key, falls back to the default model. */
+export function imageSlotFromEnv(env: NodeJS.ProcessEnv): ImageSlotConfig | null {
+  if (env.OMB_IMAGE_PROVIDER?.trim().toLowerCase() !== "openrouter") return null;
+  const model = savedModelIdSchema.safeParse(env.OMB_IMAGE_MODEL ?? "");
+  return { provider: "openrouter", model: (model.success && model.data) || IMAGE_DEFAULT_MODELS.openrouter };
+}
+
+/** The saved image settings with the keys the environment sets laid over them, and the environment's base slot when none is saved. */
 export function imageGenWithEnv(saved: ImageGenerationConfig | undefined, env: NodeJS.ProcessEnv = process.env): ImageGenerationConfig {
   const cfg: ImageGenerationConfig = { ...saved };
+  const envSlot = cfg.primary || cfg.provider ? null : imageSlotFromEnv(env);
+  if (envSlot) cfg.primary = envSlot;
   if (env.OMB_OPENAI_IMAGE_KEY !== undefined) cfg.key = env.OMB_OPENAI_IMAGE_KEY;
   if (env.OMB_CUSTOM_IMAGE_KEY !== undefined) cfg.customApiKey = env.OMB_CUSTOM_IMAGE_KEY;
   if (env.OMB_GEMINI_IMAGE_KEY !== undefined) cfg.geminiKey = env.OMB_GEMINI_IMAGE_KEY;

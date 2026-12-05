@@ -172,7 +172,7 @@ describe("the Sign in card", () => {
     expect(posted.body.text).toBe("A Sign in card for linear is now visible to the person. End this turn and wait; OpenMausBot resumes you when they finish.");
     expect(posted.card).toMatchObject({
       role: "bot", kind: "connector",
-      text: "Linear's MCP server needs a sign-in. Open this conversation in OpenMausBot to sign in.",
+      text: "Linear's MCP server needs a sign-in. Open this conversation in Revotize Bot to sign in.",
       connector: {
         source: "mcp", slug: "linear", label: "Linear", status: "required",
         description: `Kiwi added Linear's MCP server (${new URL(f.url).host}). Sign in so Kiwi can use it.`,
@@ -407,7 +407,7 @@ describe("the Sign in card", () => {
     f.cfg.mcpServers!.linear = { type: "http", url: mcp.url, headers: {}, enabled: true } as never;
     const { card } = await f.signIn();
     const refused = await f.authorize(card);
-    expect(refused).toMatchObject({ status: 400, body: { code: "no-registration", error: "This server signs in apps by a published app ID (a client ID metadata document), which OpenMausBot doesn't support yet." } });
+    expect(refused).toMatchObject({ status: 400, body: { code: "no-registration", error: "This server signs in apps by a published app ID (a client ID metadata document), which Revotize Bot doesn't support yet." } });
     expect(f.current(card).connector).toMatchObject({ status: "failed", error: refused.body.error, resumed: true });
     expect(f.answers).toEqual([{ messageId: card.id, text: `OpenMausBot MCP sign-in for linear: ${refused.body.error as string} Nothing was signed in.` }]);
   });

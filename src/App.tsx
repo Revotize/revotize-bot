@@ -98,6 +98,7 @@ import { FilePreviewPanel } from "@/components/FilePreviewPanel";
 import { refreshPublishedApps } from "@/lib/own-published-apps";
 import { serverFetch } from "@/lib/relay-server";
 import { replaceUrl } from "@/lib/replace-url";
+import { applyServiceWorkerSwitch } from "@/lib/service-worker";
 import { api } from "@/state/api";
 
 function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
@@ -107,6 +108,8 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   useTeamPeopleLoader(state.config, needsYou);
   useInboxLoader(`${inboxVersion(state.bots) ?? ""}|${needsYou}`);
   useEffect(() => { refreshPublishedApps(); }, []);
+  const serviceWorker = state.config?.features?.serviceWorker;
+  useEffect(() => applyServiceWorkerSwitch(serviceWorker), [serviceWorker]);
   const inboxReady = useInboxReady();
   const inboxPanel = useInboxPanel();
   const inboxShown = inboxPanel.open && inboxReady;

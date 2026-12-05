@@ -24,6 +24,9 @@ const PAGE_HEADERS = { "content-security-policy": "frame-ancestors 'none'", "x-f
 /** Pages with an entry of their own: the app, and the desktop window's rail of places. */
 const PAGES: Record<string, string> = { "/": "/index.html", "/rail": "/rail.html" };
 
+/** Browsers refuse a service worker sent with a non-script type (the SPA page included), and check it for updates on every load. */
+const SERVICE_WORKER = "/sw.js";
+
 /** Bounded stat-validated cache for small hot files (SPA HTML shells & small assets) to avoid repeated blocking reads. */
 const MAX_CACHED_FILE_BYTES = 512 * 1024;
 const MAX_CACHE_TOTAL_BYTES = 4 * 1024 * 1024;
@@ -96,10 +99,10 @@ function sendStatic(
   file: string,
   cache: string | null,
   req?: Pick<IncomingMessage, "headers">,
+  type = MIME[extname(file)] ?? "application/octet-stream",
 ): boolean {
   const loaded = readCachedFile(file);
   if (!loaded) return false;
-  const type = MIME[extname(file)] ?? "application/octet-stream";
   const headers: Record<string, string | number> = {
     "content-type": type,
     etag: loaded.etag,
@@ -127,6 +130,7 @@ export function serveStatic(
   if (!staticDir) return false;
   const safe = PAGES[path] ?? path.replace(/\.\./g, "");
   const file = resolveInside(staticDir, safe);
+  if (safe === SERVICE_WORKER) return file !== null && sendStatic(res, file, "no-cache", req, "application/javascript");
   if (file) {
     const type = MIME[extname(file)] ?? "application/octet-stream";
     // Vite content-hashes every file under /assets/, so those URLs are immutable while public/ has no assets/ dir.

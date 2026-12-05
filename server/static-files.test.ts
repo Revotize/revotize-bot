@@ -59,4 +59,19 @@ describe("serveStatic", () => {
     expect(updated.body).toBe("app-v2");
     expect(updated.headers.etag).not.toBe(etag);
   });
+
+  it("serves the service worker as a script that browsers recheck, and never the page in its place", () => {
+    const withWorker = mkdtempSync(join(tmpdir(), "omb-static-sw-"));
+    try {
+      writeFileSync(join(withWorker, "index.html"), "app");
+      expect(get("/sw.js", withWorker)).toEqual({ served: false, headers: {} });
+      writeFileSync(join(withWorker, "sw.js"), "self.x = 1;");
+      const worker = get("/sw.js", withWorker);
+      expect(worker.body).toBe("self.x = 1;");
+      expect(worker.headers).toMatchObject({ "content-type": "application/javascript", "cache-control": "no-cache" });
+      expect(worker.headers).not.toHaveProperty("x-frame-options");
+    } finally {
+      rmSync(withWorker, { recursive: true, force: true });
+    }
+  });
 });

@@ -10,6 +10,7 @@ import { createGrokMove, GROK_CONNECTOR_KEY_FILE, type GrokMove, type GrokMoveHo
 import { applySetupImport, detectSetup, thisMachine, type SetupHost, type SetupMachine } from "../setup-import.ts";
 import type { BusyFlag } from "./config.ts";
 import { PASS, type RouteHandler } from "./table.ts";
+import { productName } from "../brand.ts";
 
 export interface SetupImportRouteDeps {
   /** True only on the desktop app's own server. Never on `openmausbot serve`, where any local process, a bot's shell
@@ -35,7 +36,7 @@ export const GROK_LOOK_PATH = "/api/setup-import/grok";
 export const GROK_CONNECTOR_PATH = "/api/setup-import/grok/connector";
 export const GROK_HISTORY_PATH = "/api/setup-import/grok/history";
 export const GROK_ASSETS_PATH = "/api/setup-import/grok/assets";
-const LOCAL_ONLY = "Only the desktop app on the computer running OpenMausBot can bring in that computer's skills and tools.";
+const localOnly = () => `Only the desktop app on the computer running ${productName()} can bring in that computer's skills and tools.`;
 const requestSchema = z.object({ skills: z.boolean().optional(), tools: z.boolean().optional() }).strict();
 const historySchema = z.object({ botId: z.string().min(1).max(200), grokName: z.string().trim().min(1).max(500) }).strict();
 
@@ -61,13 +62,13 @@ export function createSetupImportRoutes(deps: SetupImportRouteDeps): RouteHandle
   return async ({ req, res, url, path, method, auth, json, readBody }) => {
     if (path === GROK_LOOK_PATH) {
       if (method !== "GET") return json(res, 405, { error: "method not allowed" });
-      if (!deps.local || auth.kind !== "loopback" || auth.trust === "service") return json(res, 403, { error: LOCAL_ONLY });
+      if (!deps.local || auth.kind !== "loopback" || auth.trust === "service") return json(res, 403, { error: localOnly() });
       res.setHeader("Cache-Control", "no-store");
       return json(res, 200, lookForGrokBot(machine()));
     }
     if (path === GROK_CONNECTOR_PATH) {
       if (method !== "GET" && method !== "POST" && method !== "DELETE") return json(res, 405, { error: "method not allowed" });
-      if (!deps.local || auth.kind !== "loopback" || auth.trust === "service") return json(res, 403, { error: LOCAL_ONLY });
+      if (!deps.local || auth.kind !== "loopback" || auth.trust === "service") return json(res, 403, { error: localOnly() });
       res.setHeader("Cache-Control", "no-store");
       // As for POST below: a page in a browser cannot send this type across origins.
       if (method === "POST" && !String(req.headers["content-type"] ?? "").toLowerCase().startsWith("application/json")) {
@@ -87,7 +88,7 @@ export function createSetupImportRoutes(deps: SetupImportRouteDeps): RouteHandle
     }
     if (path === GROK_HISTORY_PATH || path === GROK_ASSETS_PATH) {
       if (method !== "POST") return json(res, 405, { error: "method not allowed" });
-      if (!deps.local || auth.kind !== "loopback" || auth.trust === "service") return json(res, 403, { error: LOCAL_ONLY });
+      if (!deps.local || auth.kind !== "loopback" || auth.trust === "service") return json(res, 403, { error: localOnly() });
       res.setHeader("Cache-Control", "no-store");
       if (!String(req.headers["content-type"] ?? "").toLowerCase().startsWith("application/json")) {
         return json(res, 415, { error: "content-type must be application/json" });
@@ -107,7 +108,7 @@ export function createSetupImportRoutes(deps: SetupImportRouteDeps): RouteHandle
     }
     if (path !== SETUP_IMPORT_PATH) return PASS;
     if (method !== "GET" && method !== "POST") return json(res, 405, { error: "method not allowed" });
-    if (!deps.local || auth.kind !== "loopback" || auth.trust === "service") return json(res, 403, { error: LOCAL_ONLY });
+    if (!deps.local || auth.kind !== "loopback" || auth.trust === "service") return json(res, 403, { error: localOnly() });
     res.setHeader("Cache-Control", "no-store");
     if (method === "GET") return json(res, 200, detectSetup(machine(), host));
     if (!String(req.headers["content-type"] ?? "").toLowerCase().startsWith("application/json")) {

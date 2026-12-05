@@ -1,6 +1,7 @@
 // A bot on the person's own Cloud that needs their computer (its apps and screen, its files, or its terminal) when it
 // isn't available asks once with a card: what it wants and why, why it isn't available, and the one-tap fix. The English
 // mirrors src/locales/en.json `computerAsk.*` exactly (a test holds them together): the server has no i18n.
+import { PRODUCT_NAME } from "./product-name.ts";
 
 /** The card's tool name: no engine has a tool by this name, and "Always allow" is never offered for it. */
 export const COMPUTER_ASK_TOOL = "turn_on_your_computer";
@@ -68,7 +69,7 @@ export const COMPUTER_ASK_WORDS = {
   "computerAsk.reason.unsupported": "Screen control can't work on your {device} right now.",
   "computerAsk.reason.terminalOff": "Running commands isn't turned on for your {device}.",
   "computerAsk.reason.closed": "{app} isn't open on your {device}. Open it there and {name} carries on.",
-  "computerAsk.reason.never": "{app} isn't on your computer yet. Install it, sign in to MausBot Cloud there, and {name} carries on.",
+  "computerAsk.reason.never": "{app} isn't on your computer yet. Install it, sign in to {app} Cloud there, and {name} carries on.",
   "computerAsk.reason.update": "{app} on your {device} needs an update first. Update it, and {name} carries on.",
   "computerAsk.action.turnOn": "Turn on",
   "computerAsk.action.tryAgain": "Try again",
@@ -84,7 +85,7 @@ export const COMPUTER_ASK_WORDS = {
 export type ComputerAskKey = keyof typeof COMPUTER_ASK_WORDS;
 
 /** The product's name as the person reads it, as the app fills `{app}`. */
-export const COMPUTER_ASK_APP = "MausBot";
+export const COMPUTER_ASK_APP = PRODUCT_NAME;
 
 export function computerAskText(key: ComputerAskKey, params: Record<string, string>): string {
   return COMPUTER_ASK_WORDS[key].replace(/\{(\w+)\}/g, (whole, name: string) => (name === "app" ? params.app ?? COMPUTER_ASK_APP : params[name] ?? whole));

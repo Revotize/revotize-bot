@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 
 import { expect, it } from "vitest";
 
+import { PRODUCT_NAME } from "../../shared/product-name";
 import en from "./en.json";
 import { locales } from "./index";
 
@@ -37,4 +38,10 @@ it("main reads the same pack for each language code as the window does", () => {
     expect(pack, tag).not.toBeNull();
     expect(locales[pack!], tag).toBe(locales[tag]);
   }
+});
+
+it("main fills {app} with the same product name as the window", () => {
+  const native = createRequire(import.meta.url)("../../electron/native-text.cjs") as { PRODUCT_NAME: string; englishText: { t(key: string): string } };
+  expect(native.PRODUCT_NAME).toBe(PRODUCT_NAME);
+  expect(native.englishText.t("native.tray.open")).toBe(`Open ${PRODUCT_NAME}`);
 });

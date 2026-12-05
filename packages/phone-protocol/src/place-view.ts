@@ -3,6 +3,7 @@
 // in English; the app renders the same state in the person's language. The
 // English mirrors src/locales/en.json `place.*` exactly (a test holds them
 // together): the server has no i18n.
+import { PRODUCT_NAME } from "./product-name.ts";
 
 export type Place = "cloud" | "vm" | "local" | "browser";
 
@@ -149,7 +150,7 @@ export const PLACE_EN = {
   "place.view.ccUnavailable.short": "Not available now",
   "place.view.ccUnavailable.line": "Cloud desktops can't start right now. It isn't anything you did.",
   "place.view.ccEnded.short": "Plan ended",
-  "place.view.ccEnded.line": "Your MausBot Cloud plan has ended, so cloud desktops are off.",
+  "place.view.ccEnded.line": "Your {app} Cloud plan has ended, so cloud desktops are off.",
   "place.view.ccNoStart.short": "Didn't start",
   "place.view.ccNoStart.line": "{bot}'s cloud desktop didn't start.",
   "place.view.ccClearing.short": "Clearing up",
@@ -231,7 +232,8 @@ export const PLACE_WORDS: Record<PlaceActionId, string> = {
 export type PlaceTranslate = (key: PlaceKey, params?: Record<string, string | number>) => string;
 
 function fill(template: string, params: Record<string, string | number> = {}): string {
-  return template.replace(/\{(\w+)\}/g, (whole, name: string) => (Object.hasOwn(params, name) ? String(params[name]) : whole));
+  const values: Record<string, string | number> = { app: PRODUCT_NAME, ...params };
+  return template.replace(/\{(\w+)\}/g, (whole, name: string) => (Object.hasOwn(values, name) ? String(values[name]) : whole));
 }
 
 export const english: PlaceTranslate = (key, params) => fill(PLACE_EN[key], params);

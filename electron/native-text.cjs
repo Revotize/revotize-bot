@@ -5,6 +5,7 @@ const LOCALES_DIR = path.join(__dirname, "..", "src", "locales");
 const LOCALE_FILE = /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*\.json$/;
 const SOURCE_HASHES = "source-hashes.json";
 const ENGLISH = "en";
+const PRODUCT_NAME = "Revotize Bot";
 const LOCALE_ALIASES = Object.freeze({ pt: "pt-br", "zh-hant": "zh-tw", "zh-hk": "zh-tw", "zh-mo": "zh-tw" });
 const SHARED_KEYS = new Set(["place.local", "rail.thisComputer", "rail.thisMac", "rail.thisPc", "rail.remove", "cloudHome.tryAgain", "computer.windows.start", "mcp.turnOn", "cloudSetup.myCloud", "computer.badge.local", "room.aBot"]);
 const kept = (key) => key.startsWith("native.") || key.startsWith("teamMove.") || SHARED_KEYS.has(key);
@@ -41,8 +42,8 @@ function readPack(dir, code, files) {
 }
 
 function fill(template, params) {
-  if (!params) return template;
-  return template.replace(/\{(\w+)\}/g, (match, name) => (Object.hasOwn(params, name) ? String(params[name]) : match));
+  const values = { app: PRODUCT_NAME, ...params };
+  return template.replace(/\{(\w+)\}/g, (match, name) => (Object.hasOwn(values, name) ? String(values[name]) : match));
 }
 
 const intlTagOf = (code) => code.split("-").map((part, index) => (index === 0 ? part
@@ -102,4 +103,4 @@ function nativeLanguage(code, dir = LOCALES_DIR) {
   return resolveLanguage(code, listed.get(dir));
 }
 
-module.exports = { LOCALE_ALIASES, LOCALES_DIR, createNativeText, englishText, nativeLanguage, resolveLanguage };
+module.exports = { LOCALE_ALIASES, LOCALES_DIR, PRODUCT_NAME, createNativeText, englishText, nativeLanguage, resolveLanguage };

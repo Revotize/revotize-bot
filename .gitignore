@@ -44,3 +44,9 @@ deploy/podman/.env
 deploy/podman/.env.*
 !deploy/podman/.env.example
 /.env
+
+# Revotize CasaOS deploy: build output and secrets stay on the host
+deploy/revotize/image/artifacts.tgz
+deploy/revotize/image/NOTICE
+deploy/revotize/image/LICENSE
+deploy/revotize/secrets.env

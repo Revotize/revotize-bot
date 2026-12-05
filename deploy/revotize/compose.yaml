@@ -1,0 +1,62 @@
+# Revotize Bot (fork of OpenMausBot, Apache-2.0) — separate instance from charliebot.
+# Tailnet: tailscale serve https:8443 -> 127.0.0.1:8096. Secrets in secrets.env (never commit/print).
+name: revotize-bot
+services:
+  rb:
+    init: true
+    shm_size: 512m
+    build:
+      context: ./image
+    image: revotize-bot:latest
+    restart: unless-stopped
+    env_file: secrets.env
+    volumes:
+      - data:/data
+      - edge:/run/openmausbot
+    environment:
+      OMB_PORT: "8799"
+      OMB_WEBHOOK_PORT: "8800"
+      OMB_TUNNEL_SOCKET: /run/openmausbot/http.sock
+      OMB_WEBHOOK_SOCKET: /run/openmausbot/hooks.sock
+      OMB_SERVER_NAME: revotize-bot
+      OMB_PUBLIC_URL: https://revotize.taild9d81d.ts.net:8443
+      OMB_WEBHOOK_PUBLIC_URL: https://revotize.taild9d81d.ts.net:8443
+      OPENAI_COMPAT_URL: https://openrouter.ai/api/v1
+      OPENAI_COMPAT_MODEL: qwen/qwen3-next-80b-a3b-instruct
+      OPENAI_COMPAT_FALLBACK_MODELS: z-ai/glm-5.2
+      OMB_DEFAULT_ENGINE: openai-compat
+      OMB_TELEMETRY: "0"
+      OMB_DAILY_CHECKIN: "0"
+    mem_limit: 3g
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:8799/api/health | grep -q openmausbot"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 5
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8096:80"
+    environment:
+      OMB_HTTPS_HOST: revotize.taild9d81d.ts.net
+      OMB_TRUSTED_PROXY_CIDRS: "0.0.0.0/0 ::/0"
+    command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
+    depends_on:
+      rb:
+        condition: service_started
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - edge:/run/openmausbot
+      - caddy_data:/data
+      - caddy_config:/config
+volumes:
+  data:
+  edge:
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: mode=1777,size=1m
+  caddy_data:
+  caddy_config:

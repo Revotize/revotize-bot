@@ -22,6 +22,8 @@ export interface GitSkillOptions {
 
 export interface GitSkillSource {
   url: string;
+  /** The URL as pasted, tried when the `.git` form fails on a host that does not answer to it. */
+  fallbackUrl?: string;
   ref?: string;
   path: string;
   label: string;
@@ -77,12 +79,12 @@ export function parseGitSkillSource(input: string, options: Pick<GitSkillOptions
   let pathname = url.pathname.replace(/\/+$/, "");
   let ref: string | undefined;
   let path = fragment;
-  const tree = /^(.*?)\/(?:-\/tree|tree|src\/branch|src\/tag)\/([^/]+)(?:\/(.*))?$/.exec(pathname);
-  if (tree && !file) {
-    pathname = tree[1]!;
+  const browse = browsedFolder(pathname);
+  if (browse) {
+    pathname = browse.repo;
     try {
-      ref = decodeURIComponent(tree[2]!);
-      path = [tree[3] ? decodeURIComponent(tree[3]) : "", fragment].filter(Boolean).join("/");
+      ref = decodeURIComponent(browse.ref);
+      path = [decodeURIComponent(browse.rest).replace(/(?:^|\/)SKILL\.md$/i, ""), fragment].filter(Boolean).join("/");
     } catch {
       return { error: "that git URL's folder does not decode" };
     }
@@ -97,7 +99,29 @@ export function parseGitSkillSource(input: string, options: Pick<GitSkillOptions
   clone.search = "";
   clone.pathname = pathname;
   const label = `${file ? "" : clone.host}${pathname.replace(/\.git$/, "")}`;
-  return { url: clone.href, ...(ref ? { ref } : {}), path: parts.join("/"), label };
+  const bare = clone.href;
+  if (!file && !pathname.endsWith(".git") && !pathname.includes("/_git/")) clone.pathname = `${pathname}.git`;
+  return { url: clone.href, ...(clone.href !== bare ? { fallbackUrl: bare } : {}), ...(ref ? { ref } : {}), path: parts.join("/"), label };
+}
+
+/**
+ * Web-page links into a repository, as each forge lays them out:
+ * GitLab `/-/tree|blob|raw/<ref>/…`, Gitea and Codeberg `/src|raw/branch|tag|commit/<ref>/…`,
+ * Bitbucket `/src|raw/<ref>/…`, and `/tree|blob/<ref>/…` elsewhere.
+ */
+const BROWSE_PATTERNS = [
+  /^(.+?)\/-\/(?:tree|blob|raw)\/([^/]+)(?:\/(.*))?$/,
+  /^(.+?)\/(?:src|raw)\/(?:branch|tag|commit)\/([^/]+)(?:\/(.*))?$/,
+  /^(.+?)\/(?:src|raw)\/([^/]+)(?:\/(.*))?$/,
+  /^(.+?)\/(?:tree|blob)\/([^/]+)(?:\/(.*))?$/,
+];
+
+function browsedFolder(pathname: string): { repo: string; ref: string; rest: string } | null {
+  for (const pattern of BROWSE_PATTERNS) {
+    const match = pattern.exec(pathname);
+    if (match) return { repo: match[1]!, ref: match[2]!, rest: match[3] ?? "" };
+  }
+  return null;
 }
 
 async function defaultResolve(host: string): Promise<string[]> {
@@ -205,8 +229,15 @@ export async function fetchSkillsFromGit(input: string, options: GitSkillOptions
   try {
     const protocols = ["-c", "protocol.allow=never", "-c", "protocol.https.allow=always", ...(file ? ["-c", "protocol.file.allow=always"] : [])];
     const hardening = ["-c", "http.followRedirects=false", "-c", "core.hooksPath=/dev/null", "-c", "submodule.recurse=false", "-c", "core.fsmonitor=false"];
-    await runGit([...protocols, ...hardening, "clone", "--quiet", "--depth", "1", "--filter=blob:none", "--no-checkout", "--single-branch",
-      ...(source.ref ? ["--branch", source.ref] : []), "--", source.url, repo], root, signal, watch);
+    const clone = (url: string) => runGit([...protocols, ...hardening, "clone", "--quiet", "--depth", "1", "--filter=blob:none", "--no-checkout", "--single-branch",
+      ...(source.ref ? ["--branch", source.ref] : []), "--", url, repo], root, signal, watch);
+    try {
+      await clone(source.url);
+    } catch (error) {
+      if (!source.fallbackUrl || signal.aborted) throw error;
+      rmSync(repo, { recursive: true, force: true });
+      await clone(source.fallbackUrl).catch(() => { throw error; });
+    }
     const tree = parseLsTree(await runGit(["ls-tree", "-r", "-z", "--full-tree", "HEAD"], repo, signal));
     const dirs = skillDirsIn(tree.filter((entry) => entry.type === "blob").map((entry) => entry.path), source.path, limits.depth).slice(0, limits.skills);
     if (!dirs.length) return { error: "no SKILL.md found there — paste a skill folder or a repo with skill folders" };

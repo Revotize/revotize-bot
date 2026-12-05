@@ -13,7 +13,7 @@ const SKILL = (name: string) => `---\nname: ${name}\ndescription: Does ${name} t
 const roots: string[] = [];
 afterAll(() => roots.forEach((root) => rmSync(root, { recursive: true, force: true })));
 
-function bareRepo(files: Record<string, string | Buffer>): string {
+function bareRepo(files: Record<string, string | Buffer>, branches: Record<string, Record<string, string>> = {}): string {
   const root = mkdtempSync(join(tmpdir(), "skill-git-fixture-"));
   roots.push(root);
   const work = join(root, "work");
@@ -25,6 +25,15 @@ function bareRepo(files: Record<string, string | Buffer>): string {
   git(work, "init", "-q", "-b", "main");
   git(work, "add", "-A");
   git(work, "commit", "-q", "-m", "fixture");
+  for (const [branch, changes] of Object.entries(branches)) {
+    git(work, "checkout", "-q", "-b", branch, "main");
+    for (const [path, content] of Object.entries(changes)) {
+      mkdirSync(dirname(join(work, path)), { recursive: true });
+      writeFileSync(join(work, path), content);
+    }
+    git(work, "add", "-A");
+    git(work, "commit", "-q", "-m", branch);
+  }
   git(root, "clone", "-q", "--bare", work, join(root, "repo.git"));
   return pathToFileURL(join(root, "repo.git")).href;
 }
@@ -38,9 +47,28 @@ const ok = <T,>(result: { skills: T[] } | { error: string }) => {
 describe("git skill URLs", () => {
   it("accepts https repositories, folders and tree links on any host", () => {
     expect(parseGitSkillSource("https://gitlab.com/x/y.git")).toMatchObject({ url: "https://gitlab.com/x/y.git", path: "" });
+    expect(parseGitSkillSource("https://gitlab.com/x/y.git")).not.toHaveProperty("fallbackUrl");
     expect(parseGitSkillSource("https://gitlab.com/x/y.git#skills/pdf")).toMatchObject({ url: "https://gitlab.com/x/y.git", path: "skills/pdf" });
-    expect(parseGitSkillSource("https://gitlab.com/x/y/-/tree/main/skills/pdf")).toMatchObject({ url: "https://gitlab.com/x/y", ref: "main", path: "skills/pdf" });
-    expect(parseGitSkillSource("https://codeberg.org/x/y/src/branch/dev/a")).toMatchObject({ url: "https://codeberg.org/x/y", ref: "dev", path: "a" });
+  });
+
+  it.each([
+    ["https://gitlab.com/gitlab-org/ai/skills", { url: "https://gitlab.com/gitlab-org/ai/skills.git", path: "", fallbackUrl: "https://gitlab.com/gitlab-org/ai/skills" }],
+    ["https://gitlab.com/gitlab-org/ai/skills/", { url: "https://gitlab.com/gitlab-org/ai/skills.git", path: "" }],
+    ["https://gitlab.com/gitlab-org/ai/skills.git/", { url: "https://gitlab.com/gitlab-org/ai/skills.git", path: "" }],
+    ["https://gitlab.com/gitlab-org/ai/skills/-/tree/main/skills/skopeo", { url: "https://gitlab.com/gitlab-org/ai/skills.git", ref: "main", path: "skills/skopeo" }],
+    ["https://gitlab.com/gitlab-org/ai/skills/-/tree/main/skills/skopeo?ref_type=heads", { url: "https://gitlab.com/gitlab-org/ai/skills.git", ref: "main", path: "skills/skopeo" }],
+    ["https://gitlab.com/gitlab-org/ai/skills/-/blob/main/skills/skopeo/SKILL.md", { url: "https://gitlab.com/gitlab-org/ai/skills.git", ref: "main", path: "skills/skopeo" }],
+    ["https://gitlab.com/gitlab-org/ai/skills/-/raw/v1.2/skills/skopeo/SKILL.md", { url: "https://gitlab.com/gitlab-org/ai/skills.git", ref: "v1.2", path: "skills/skopeo" }],
+    ["https://gitlab.com/x/y/-/blob/main/SKILL.md", { url: "https://gitlab.com/x/y.git", ref: "main", path: "" }],
+    ["https://codeberg.org/x/y/src/branch/dev/a", { url: "https://codeberg.org/x/y.git", ref: "dev", path: "a" }],
+    ["https://codeberg.org/x/y/src/tag/v1/a/b/", { url: "https://codeberg.org/x/y.git", ref: "v1", path: "a/b" }],
+    ["https://codeberg.org/x/y/raw/branch/dev/a/SKILL.md", { url: "https://codeberg.org/x/y.git", ref: "dev", path: "a" }],
+    ["https://bitbucket.org/x/y/src/main/skills/pdf/", { url: "https://bitbucket.org/x/y.git", ref: "main", path: "skills/pdf" }],
+    ["https://bitbucket.org/x/y/src/main/skills/pdf/SKILL.md", { url: "https://bitbucket.org/x/y.git", ref: "main", path: "skills/pdf" }],
+    ["https://git.example.com/x/y/tree/main/skills", { url: "https://git.example.com/x/y.git", ref: "main", path: "skills" }],
+    ["https://dev.azure.com/o/p/_git/r", { url: "https://dev.azure.com/o/p/_git/r", path: "" }],
+  ])("reads %s as a clone URL, ref and folder", (input, expected) => {
+    expect(parseGitSkillSource(input)).toMatchObject(expected);
   });
 
   it("refuses other schemes, credentials, private hosts and climbing paths", () => {
@@ -75,6 +103,17 @@ describe("cloning skills", () => {
     expect(rest).toEqual([]);
     expect(skill!.files.map((file) => file.path).sort()).toEqual(["SKILL.md", "refs/a.md"]);
     expect(skill!.skipped).toContainEqual({ path: ".secret", reason: "hidden" });
+  });
+
+  it("imports a skill folder from a browsed branch link", async () => {
+    const url = bareRepo({ "skills/pdf/SKILL.md": SKILL("pdf") }, { dev: { "skills/pdf/SKILL.md": SKILL("pdf-dev"), "skills/pdf/extra.md": "# E\n" } });
+    for (const link of [`${url}/-/tree/dev/skills/pdf`, `${url}/-/blob/dev/skills/pdf/SKILL.md`]) {
+      const [skill, ...rest] = ok(await fetchSkillsFromGit(link, test));
+      expect(rest).toEqual([]);
+      expect(skill!.source).toMatch(/@dev\/skills\/pdf$/);
+      expect(skill!.files.map((file) => file.path).sort()).toEqual(["SKILL.md", "extra.md"]);
+      expect(skill!.files.find((file) => file.path === "SKILL.md")!.content.toString()).toContain("name: pdf-dev");
+    }
   });
 
   it("imports every skill in a repository of skills", async () => {

@@ -6,6 +6,8 @@ import { isRemoteMcpServer, mcpServerBody, mcpServerNotFound, mcpServerServes, p
 import type { McpProbeResult } from "../mcp-probe.ts";
 import { isVaultItemId } from "../vault/mcp-keys.ts";
 import { personKey } from "../person-key.ts";
+import { presetInstall } from "../mcp-presets.ts";
+import { MCP_PRESETS } from "../../shared/mcp-presets.ts";
 import type { RequestAuth } from "../request-auth.ts";
 import { toolBudgetOf } from "../tool-budgets.ts";
 import { isLoopbackHost, isProxied, provesSameOrigin, requestOrigin } from "../request-auth.ts";
@@ -186,6 +188,22 @@ export function createMcpServerRoutes(deps: McpServerRouteDeps): RouteHandler {
       if (!placed.ok) return json(res, 409, { error: placed.error });
       const added = config.add(name, placed.server, vaultKeysOf(body, ownsVault()));
       if (added.status < 300) deps.connectionHealth?.added("mcp", name, auth.kind === "session" ? auth.session.email ?? null : null);
+      return answer(res, json, added);
+    }
+
+    if (method === "GET" && path === "/api/mcp/presets") return json(res, 200, { presets: MCP_PRESETS });
+
+    const presetOf = /^\/api\/mcp\/presets\/([a-z][a-z0-9-]{0,31})\/install$/.exec(path);
+    if (method === "POST" && presetOf) {
+      if (!String(req.headers["content-type"] ?? "").toLowerCase().startsWith("application/json")) {
+        return json(res, 415, { error: "content-type must be application/json" });
+      }
+      const install = presetInstall(presetOf[1]!, await readBody(req));
+      if (!install.ok) return json(res, install.status, { error: install.error });
+      const placed = deps.place ? await deps.place(install.server, auth) : { ok: true as const, server: install.server };
+      if (!placed.ok) return json(res, 409, { error: placed.error });
+      const added = config.add(install.name, placed.server);
+      if (added.status < 300) deps.connectionHealth?.added("mcp", install.name, auth.kind === "session" ? auth.session.email ?? null : null);
       return answer(res, json, added);
     }
 

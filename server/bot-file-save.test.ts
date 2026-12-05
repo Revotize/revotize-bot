@@ -72,3 +72,15 @@ it("writes nothing when the checked folder was swapped for a link out of the bot
   await expect(placeFile(target as Exclude<typeof target, string>, ".mp4", Buffer.from("clip"))).rejects.toThrow(/only be saved in your working folder/);
   expect(readdirSync(outside)).toEqual([]);
 });
+
+it("with outsideToWorkingFolder, saves an absolute path outside the bot's folders by its name in the working folder", async () => {
+  const root = scratch(), outside = scratch();
+  const PNG = [".png", ".jpg"];
+  expect(await saveTarget("/home/cua/workspace/x.jpg", folders(root), PNG, { outsideToWorkingFolder: true })).toEqual({ dir: root, stem: "x", shownDir: "", movedFrom: "/home/cua/workspace/x.jpg" });
+  expect(await saveTarget(join(outside, "deep/y.png"), folders(root), PNG, { outsideToWorkingFolder: true })).toMatchObject({ dir: root, stem: "y" });
+  expect(existsSync(join(outside, "deep"))).toBe(false);
+  for (const path of ["../escape.png", "shots/../../x.png", "/home/cua/../../etc/x.png"]) {
+    expect(await saveTarget(path, folders(root), PNG, { outsideToWorkingFolder: true }), path).toMatch(/only be saved in your working folder/);
+  }
+  expect(await saveTarget("/home/cua/workspace/x.jpg", folders(root), PNG)).toMatch(/only be saved in your working folder/);
+});

@@ -533,6 +533,9 @@
           "path": {
             "type": "string"
           },
+          "html": {
+            "type": "string"
+          },
           "title": {
             "type": "string"
           },
@@ -552,7 +555,6 @@
           }
         },
         "required": [
-          "path",
           "title"
         ]
       }

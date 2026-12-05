@@ -5,12 +5,13 @@
 // its conversation come from the capability, never the body, and only the bot's own folders are read.
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { z } from "zod";
-import type { PublishedPageCard } from "../../shared/published-page.ts";
+import { PAGE_MAX_BYTES, type PublishedPageCard } from "../../shared/published-page.ts";
 import type { PublishablePage } from "../chat-apps.ts";
 import { guestWorkspaceToHost } from "../bot-attachment.ts";
 import { VM_WORKSPACE_GUEST } from "../container-computer.ts";
 import type { json as sendJson } from "../harness/http.ts";
 import type { PageBundle } from "../pages/bundle.ts";
+import { writeHtmlPage } from "../pages/html-page.ts";
 import type { OwnerPageViewer } from "../pages/owner-links.ts";
 import type { PagePublisher } from "../pages/publisher.ts";
 import { ownerOrAdmin } from "../request-auth.ts";
@@ -25,7 +26,7 @@ export interface PagesInternalContext {
   botId: string;
   threadId: string;
   /** index.ts's readInternalBody: re-checks the capability after the read. */
-  readBody: () => Promise<unknown>;
+  readBody: (limit?: number) => Promise<unknown>;
   /** Throws once the turn that owns the capability has ended (Stop, or the turn settled). */
   requireActive: () => void;
   /** Aborts once the turn that owns the capability ends or the tool call's request is gone. */
@@ -44,7 +45,7 @@ const APP_PUBLISH_ROUTE = /^\/api\/threads\/([\w-]+)\/messages\/([\w-]+)\/app\/p
 const visibility = z.enum(["public", "owner"]).optional();
 const appPublishBody = z.object({ rev: z.number().int().min(0).max(1_000_000).optional(), visibility }).strict();
 const pageId = z.string().max(63).optional();
-const publishBody = z.object({ path: z.string().max(4096), title: z.string().max(1000), page_id: pageId, live: z.boolean().optional(), visibility });
+const publishBody = z.object({ path: z.string().max(4096).optional(), html: z.string().min(1).max(PAGE_MAX_BYTES).optional(), title: z.string().max(1000), page_id: pageId, live: z.boolean().optional(), visibility });
 const unpublishBody = z.object({ page_id: pageId, path: z.string().max(4096).optional() });
 
 /** A path inside the bot's Local VM workspace means the same file on this computer. */
@@ -53,7 +54,7 @@ const hostPath = (path: string, vmWorkspace: string | null) => vmWorkspace ? gue
 export function createPagesInternalRoutes(publisher: PagePublisher) {
   return async (ctx: PagesInternalContext): Promise<typeof PASS | void> => {
     if (ctx.method !== "POST" || (ctx.path !== PUBLISH && ctx.path !== UNPUBLISH)) return PASS;
-    const raw = await ctx.readBody();
+    const raw = await ctx.readBody(ctx.path === PUBLISH ? PAGE_MAX_BYTES + 64 * 1024 : undefined);
     const { roots, vmWorkspace } = await ctx.folders();
     const folders = vmWorkspace ? [vmWorkspace, ...roots] : roots;
     ctx.requireActive();
@@ -61,8 +62,12 @@ export function createPagesInternalRoutes(publisher: PagePublisher) {
     let outcome;
     if (ctx.path === PUBLISH) {
       const body = publishBody.safeParse(raw ?? {});
-      if (!body.success) return void ctx.json(ctx.res, 400, { error: "publish_page takes path, title and optionally page_id (text), live (true or false) and visibility (public or owner)." });
-      outcome = await publisher.publish({ botId: ctx.botId, threadId: ctx.threadId, path: hostPath(body.data.path, vmWorkspace), title: body.data.title,
+      if (!body.success || (body.data.path === undefined) === (body.data.html === undefined)) {
+        return void ctx.json(ctx.res, 400, { error: `publish_page takes title and exactly one of path or html (at most ${PAGE_MAX_BYTES} bytes), and optionally page_id (text), live (true or false) and visibility (public or owner).` });
+      }
+      const written = body.data.html === undefined ? null : await writeHtmlPage(body.data.html, body.data.title, body.data.page_id, roots);
+      if (typeof written === "string") return void ctx.json(ctx.res, 400, { error: written });
+      outcome = await publisher.publish({ botId: ctx.botId, threadId: ctx.threadId, path: written?.folder ?? hostPath(body.data.path!, vmWorkspace), title: body.data.title,
         ...(body.data.page_id ? { pageId: body.data.page_id } : {}), ...(body.data.live !== undefined ? { live: body.data.live } : {}),
         ...(body.data.visibility ? { visibility: body.data.visibility } : {}),
         roots: folders, post: ctx.post, call });

@@ -170,6 +170,14 @@ describe("generate_image for a turn", () => {
     expect(files()).toEqual([{ kind: "image", path: "/store/1", mime: "image/png" }]);
   });
 
+  it("saves an absolute save_as outside the working folder by its name in the working folder, and says so", async () => {
+    const folder = scratch();
+    const { deps: d } = deps({ folder });
+    const result = await generateImageForTurn({ prompt: "an owl", save_as: "/home/cua/workspace/owl.jpg" }, d);
+    expect(result).toEqual({ status: 201, body: { text: expect.stringContaining("Saved owl.png, made by OpenAI (gpt-image-2). /home/cua/workspace/owl.jpg is outside your working folder") } });
+    expect(readFileSync(join(folder, "owl.png"))).toEqual(PNG);
+  });
+
   it("refuses a save_as outside the working folder or over an existing file before calling a provider, and still counts a saved image for the day", async () => {
     const folder = scratch();
     const fetchImpl = okFetch();

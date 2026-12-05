@@ -737,7 +737,7 @@
     },
     {
       "name": "publish_page",
-      "description": "Publish a page you made to a public link anyone with it can open, when the person wants others to open it (share, send to someone, post) or asks to publish it: an .html file, or a folder with an index.html (static files and data, up to 5 MB). Publishing the same path again, or passing page_id, updates it. Never publish secrets, or money, health, ID or customer details the person didn't ask to make public; give the file instead. For a data dashboard, follow the data-dashboards skill.",
+      "description": "Publish a page you made to a public link anyone with it can open, when the person wants others to open it (share, send to someone, post) or asks to publish it: an .html file, or a folder with an index.html (static files and data, up to 5 MB); or pass html for a single self-contained page. Publishing the same path again, or passing page_id, updates it. Never publish secrets, or money, health, ID or customer details the person didn't ask to make public; give the file instead. For a data dashboard, follow the data-dashboards skill.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -745,6 +745,10 @@
           "path": {
             "type": "string",
             "description": "The file or folder, in your working folder."
+          },
+          "html": {
+            "type": "string",
+            "description": "The page itself, instead of path."
           },
           "title": {
             "type": "string",
@@ -768,7 +772,6 @@
           }
         },
         "required": [
-          "path",
           "title"
         ]
       }

@@ -176,7 +176,7 @@ export async function generateImageForTurn(raw: unknown, deps: ImageToolDeps, ed
     return { status: 409, body: { error: IMAGE_MESSAGES.notSetUp } };
   }
 
-  const target = saveAs ? await saveTarget(saveAs, deps.folders, [...Object.values(SAVED_IMAGE_EXTENSIONS), ".jpeg"]) : null;
+  const target = saveAs ? await saveTarget(saveAs, deps.folders, [...Object.values(SAVED_IMAGE_EXTENSIONS), ".jpeg"], { outsideToWorkingFolder: true }) : null;
   if (typeof target === "string") return { status: 400, body: { error: target } };
   const references: ImageInput[] = [];
   for (const file of referencePaths ?? []) {
@@ -207,7 +207,8 @@ export async function generateImageForTurn(raw: unknown, deps: ImageToolDeps, ed
     if (target) {
       const saved = await placeFile(target, SAVED_IMAGE_EXTENSIONS[image.mime], image.bytes);
       card.done({ ...details, savedAs: saved }, stored);
-      return { status: 201, body: { text: `Saved ${saved}, made by ${by}. It is a working file: the person sees a small picture of it in the chat. Show it at full size with attach_file when it is the result they asked for.` } };
+      const moved = target.movedFrom ? ` ${target.movedFrom} is outside your working folder, so it was saved there by its name instead.` : "";
+      return { status: 201, body: { text: `Saved ${saved}, made by ${by}.${moved} It is a working file: the person sees a small picture of it in the chat. Show it at full size with attach_file when it is the result they asked for.` } };
     }
     card.done(details, stored);
     return { status: 201, body: { text: `Image made by ${by}. The person sees it in the chat now, so do not attach, link or describe it again.` } };

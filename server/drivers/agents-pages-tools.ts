@@ -17,18 +17,19 @@ export const PAGE_TOOL_DEFINITIONS = [
   {
     name: "publish_page",
     description:
-      "Publish a page you made to a public link anyone with it can open, when the person wants others to open it (share, send to someone, post) or asks to publish it: an .html file, or a folder with an index.html (static files and data, up to 5 MB). Publishing the same path again, or passing page_id, updates it. Never publish secrets, or money, health, ID or customer details the person didn't ask to make public; give the file instead. For a data dashboard, follow the data-dashboards skill.",
+      "Publish a page you made to a public link anyone with it can open, when the person wants others to open it (share, send to someone, post) or asks to publish it: an .html file, or a folder with an index.html (static files and data, up to 5 MB); or pass html for a single self-contained page. Publishing the same path again, or passing page_id, updates it. Never publish secrets, or money, health, ID or customer details the person didn't ask to make public; give the file instead. For a data dashboard, follow the data-dashboards skill.",
     inputSchema: {
       type: "object",
       additionalProperties: false,
       properties: {
         path: { type: "string", description: "The file or folder, in your working folder." },
+        html: { type: "string", description: "The page itself, instead of path." },
         title: { type: "string", maxLength: 200, description: "A short name for the page." },
         page_id: PAGE_ID,
         live: { type: "boolean", description: "True republishes it when its folder changes; open copies reload." },
         visibility: { type: "string", enum: ["public", "owner"] },
       },
-      required: ["path", "title"],
+      required: ["title"],
     },
   },
   {

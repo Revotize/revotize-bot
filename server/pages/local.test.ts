@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, request, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -8,6 +8,7 @@ import { PAGE_MAX_BYTES } from "../../shared/published-page.ts";
 import { PAGE_TOOL_DEFINITIONS } from "../drivers/agents-pages-tools.ts";
 import { FAKE_DESKTOP_TOKEN, FAKE_TOKEN_URL, fakePagesService } from "../testing/fake-pages.ts";
 import { applyIncludedPagesMessage } from "./access.ts";
+import { pageFolderName } from "./html-page.ts";
 import { localPagesForced } from "./local.ts";
 import { createPublishedPages } from "./service.ts";
 
@@ -131,5 +132,31 @@ describe("pages kept on this server", () => {
     const f = setup({ localPages: false, selfHosted: false });
     expect((await f.publish()).status).toBe(200);
     expect(f.service.minted.length).toBe(1);
+  });
+
+  it("publishes publish_page's html from the bot's working folder, and the same title again updates the link", async () => {
+    const f = setup({ localPages: true });
+    const sent: { status?: number; body?: { text?: string; error?: string } } = {};
+    const call = (body: unknown) => f.pages.internal({ method: "POST", path: "/api/internal/pages/publish", res: {} as never, botId: "bot-1", threadId: "t1",
+      json: ((_res: unknown, status: number, out: typeof sent.body) => { sent.status = status; sent.body = out; }) as never,
+      readBody: async () => body, folders: async () => ({ roots: [f.work], vmWorkspace: null }), post: () => "m1", requireActive: () => {}, signal: new AbortController().signal });
+    await call({ html: "<!doctype html><h1>Inline</h1>", title: "Bake Sale!" });
+    expect(sent.status).toBe(200);
+    const id = /\/p\/([a-f0-9]{32})\//.exec(sent.body?.text ?? "")?.[1] ?? "";
+    expect((await get(`/p/${id}/`)).body).toContain("<h1>Inline</h1>");
+    expect(readFileSync(join(f.work, "pages", "bake-sale", "index.html"), "utf8")).toContain("Inline");
+    await call({ html: "<h1>v2</h1>", title: "Bake Sale!" });
+    expect(sent.body?.text).toContain(id);
+    expect((await get(`/p/${id}/`)).body).toContain("v2");
+    for (const body of [{ title: "None" }, { path: "site", html: "<p>x</p>", title: "Both" }, { html: "x".repeat(PAGE_MAX_BYTES + 1), title: "Big" }]) {
+      await call(body);
+      expect(sent.status).toBe(400);
+    }
+  });
+
+  it("names an html page's folder by a valid page_id or else by its title, never by a path", () => {
+    expect(pageFolderName("Report", "abcdefghijklmnopqrstuvwxyz")).toBe("abcdefghijklmnopqrstuvwxyz");
+    expect(pageFolderName("../../etc", "../../etc")).toBe("etc");
+    expect(pageFolderName("!!!")).toBe("page");
   });
 });

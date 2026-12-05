@@ -20,11 +20,26 @@ export interface SaveTarget {
   stem: string;
   /** The folder part of the path as the bot wrote it, so the saved path reads back the way it was asked. */
   shownDir: string;
+  /** The absolute path asked for, outside the bot's folders, when the file goes to the working folder by its name instead. */
+  movedFrom?: string;
+}
+
+export interface SaveOptions {
+  /** An absolute path outside the bot's folders saves by its file name in the working folder instead of being refused. */
+  outsideToWorkingFolder?: boolean;
 }
 
 /** Where `requested` may be saved, its missing folders made; or a sentence saying why it may not. A relative path is taken
  * from the bot's working folder, the first of its roots. */
-export async function saveTarget(requested: string, folders: BotFolders, extensions: readonly string[]): Promise<SaveTarget | string> {
+export async function saveTarget(requested: string, folders: BotFolders, extensions: readonly string[], options: SaveOptions = {}): Promise<SaveTarget | string> {
+  const target = await targetFor(requested, folders, extensions);
+  const asked = requested.trim();
+  if (target !== OUTSIDE || !options.outsideToWorkingFolder || !isAbsolute(asked) || asked.split(/[\\/]/).includes("..")) return target;
+  const moved = await targetFor(basename(asked), folders, extensions);
+  return typeof moved === "string" ? moved : { ...moved, movedFrom: asked.slice(0, 200) };
+}
+
+async function targetFor(requested: string, folders: BotFolders, extensions: readonly string[]): Promise<SaveTarget | string> {
   const asked = requested.trim();
   const name = basename(asked);
   const extension = extname(name);

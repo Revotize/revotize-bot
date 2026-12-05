@@ -2,6 +2,7 @@
 import { readFileSync, statSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { extname, isAbsolute, join, relative, resolve } from "node:path";
+import { appShellCsp } from "./content-security-policy.ts";
 
 const MIME: Record<string, string> = {
   ".html": "text/html",
@@ -19,7 +20,7 @@ const MIME: Record<string, string> = {
 };
 
 /** Never framed (a hidden frame could act on a pair or sign-in page unseen), and no Referer. */
-const PAGE_HEADERS = { "content-security-policy": "frame-ancestors 'none'", "x-frame-options": "DENY", "referrer-policy": "no-referrer" } as const;
+const PAGE_HEADERS = { "content-security-policy": appShellCsp(), "x-frame-options": "DENY", "referrer-policy": "no-referrer" } as const;
 
 /** Pages with an entry of their own: the app, and the desktop window's rail of places. */
 const PAGES: Record<string, string> = { "/": "/index.html", "/rail": "/rail.html" };

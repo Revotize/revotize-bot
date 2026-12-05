@@ -50,6 +50,65 @@ Text that is too long is shortened, not refused, so you don't lose an alert beca
 
 The token only works for this one route. It cannot read alerts or change rules.
 
+## Wiring an external canary (e.g. Charlie)
+
+> **Not wired.** No external monitor sends alerts to any deployment today. Pointing a production service (Charlie or
+> any other) at a running instance needs the owner's approval first: it means sharing that instance's ingest token
+> with another system and opening a write path into its inbox.
+
+A canary is an outside check that fails loudly when the bot is down or misbehaving, and reports here when it notices
+something. Once approved, it needs three things: the instance's public URL, the ingest token, and one HTTPS `POST` per
+finding.
+
+```sh
+# Placeholder token: use the value from the instance's secrets.env, never one pasted into a ticket or chat.
+OMB_ALERTS_INGEST_TOKEN="0000000000000000000000000000000000000000000000000000000000000000"
+
+curl --fail-with-body -sS -X POST "https://bot.example.ts.net:8443/api/alerts/ingest" \
+  -H "Authorization: Bearer $OMB_ALERTS_INGEST_TOKEN" \
+  -H "Content-Type: application/json" \
+  --max-time 10 \
+  -d '{"source":"charlie","severity":"critical","title":"Revotize Bot health check failing","body":"GET /api/health timed out 3 times in 5 minutes","tags":["canary","prod"]}'
+```
+
+The body uses the fields in the table above (`source`, `severity`, `title`, optional `body` and `tags`). Keep
+`source` fixed (for example `charlie`) so a rule can match it: a `minSeverity: warning` rule with action `notify`
+shows the canary's warnings as system notifications, and a `mute` rule on `source: charlie` silences it without
+revoking the token. Expect `201` (stored) or `202` (muted); treat `401` as a wrong or rotated token and `404` as
+ingest switched off on that instance.
+
+Limits the canary must respect:
+
+- **Size:** a body over 128 KiB is refused with `413`. Longer text fields are cut, not refused.
+- **Rate:** the server has **no rate limit** on this route, and the inbox keeps only the newest 5,000 alerts, so a
+  looping sender pushes real alerts out. Send one alert per state change (failing, then recovered), not one per
+  probe, and back off on errors. Keep it under one alert a minute in steady state.
+- **Reach:** the route is public on the instance's URL (it runs before the app's sign-in), so the token is its only
+  guard. Send it over HTTPS only.
+
+### Making and rotating the token
+
+The token lives only in the host's `deploy/revotize/secrets.env` (git-ignored; never commit, print or paste it):
+
+```sh
+cd deploy/revotize
+umask 077
+NEW="$(openssl rand -hex 32)"
+# Replace the existing line, or append one if there is none.
+if grep -q '^OMB_ALERTS_INGEST_TOKEN=' secrets.env; then
+  sed -i "s/^OMB_ALERTS_INGEST_TOKEN=.*/OMB_ALERTS_INGEST_TOKEN=$NEW/" secrets.env
+else
+  echo "OMB_ALERTS_INGEST_TOKEN=$NEW" >> secrets.env
+fi
+unset NEW
+docker compose up -d --force-recreate rb   # the container reads env_file only when it is created
+```
+
+The server reads `OMB_ALERTS_INGEST_TOKEN` from its environment, so a new value takes effect only after the container
+is recreated; from then on the old token gets `401`. Rotation is therefore a cut-over: update the canary's stored
+secret right after the restart, and rotate whenever someone who saw the token leaves or the canary's secret store
+might have leaked. Removing the line (and recreating the container) switches ingest off entirely (`404`).
+
 ## Rules
 
 The server checks each new alert against the rules in list order. The **first enabled rule that matches** decides

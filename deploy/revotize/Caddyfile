@@ -1,7 +1,7 @@
 :80 {
 	encode zstd gzip
-	# The app sends its own stricter X-Frame-Options, Referrer-Policy and CSP
-	# frame-ancestors on its pages, so the edge leaves those alone. HSTS is safe
+	# The app sends its own X-Frame-Options, Referrer-Policy and
+	# Content-Security-Policy (OMB_CSP) on its pages, so the edge leaves those alone. HSTS is safe
 	# on :80 because Tailscale serve terminates TLS in front and browsers ignore
 	# HSTS received over plain HTTP.
 	header {

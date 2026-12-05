@@ -54,6 +54,7 @@ commit or print it). Required keys:
 | `OMB_DEFAULT_ENGINE` | `openai-compat` | New threads use OpenRouter |
 | `OMB_TELEMETRY` / `OMB_DAILY_CHECKIN` | `0` | Off |
 | `OMB_OFF_THE_GRID` | `1` | Nothing about usage or bug reports goes to upstream OpenMausBot services |
+| `OMB_CSP` | unset | Content-Security-Policy of the app's pages. Unset keeps the built-in policy (`server/content-security-policy.ts`); a value replaces it whole; `off` sends only `frame-ancestors 'none'` |
 
 `caddy`:
 

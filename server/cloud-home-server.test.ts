@@ -11,6 +11,7 @@ import { CLOUD_IGNORED_KEYS, cloudHomePlaceRefusal, cloudPairingSignature, cloud
 import { cloudHomePrompt } from "./system-prompt.ts";
 import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 import { freePortBlock } from "./testing/ports.ts";
+import { APP_SHELL_CSP } from "./content-security-policy.ts";
 
 const SERVER_DIR = dirname(fileURLToPath(import.meta.url));
 const HOST = "omb-t-0123456789ab.fly.dev";
@@ -269,7 +270,7 @@ it("serves its pages to no frame and with no Referer", async () => {
     const page = await fetch(`${base}${path}`, { headers: { host: HOST, "x-forwarded-for": "203.0.113.9", "x-forwarded-proto": "https" } });
     expect(page.status, path).toBe(200);
     expect(page.headers.get("content-type"), path).toBe("text/html");
-    expect(page.headers.get("content-security-policy"), path).toBe("frame-ancestors 'none'");
+    expect(page.headers.get("content-security-policy"), path).toBe(APP_SHELL_CSP);
     expect(page.headers.get("x-frame-options"), path).toBe("DENY");
     expect(page.headers.get("referrer-policy"), path).toBe("no-referrer");
   }

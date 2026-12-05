@@ -2,6 +2,7 @@
 // it can set up the app that sends to it. Never in a turn a guest or an outside event drives: event data must not be able
 // to fetch the address and send it on. It travels only in that tool result; transcripts and logs mask it (shared/redact.ts).
 import { canManage, type RosterMember } from "./peer-roster.ts"; import { chiefLevel } from "./chief-level.ts";
+import { maxBountyPostbackUrl } from "../shared/maxbounty.ts";
 import { webhookCredential } from "./webhook-ingress.ts";
 import type { WebhookManager } from "./webhooks.ts";
 
@@ -14,7 +15,7 @@ export interface AddressAsk {
   outsideDriven: boolean;
 }
 
-export type WebhookAddress = { url: string; endpoint: string; githubUrl: string; bearer: string; note: string } | { unavailable: string };
+export type WebhookAddress = { url: string; endpoint: string; githubUrl: string; maxbountyUrl: string; bearer: string; note: string } | { unavailable: string };
 
 const LOOPBACK = /^http:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?\//u;
 
@@ -38,8 +39,9 @@ export function webhookAddress(webhooks: Pick<WebhookManager, "currentSecret">, 
     url: credential.url,
     endpoint: credential.endpointUrl,
     githubUrl: `${credential.endpointUrl}/github`,
+    maxbountyUrl: maxBountyPostbackUrl(credential.endpointUrl, credential.secret),
     bearer: credential.secret,
-    note: `Paste url into the setup of the app that sends to this automation, and nowhere else: never repeat it in chat, notes, files or messages to other bots. An app that can't take the full address sends to endpoint with the header "Authorization: Bearer <bearer>". For GitHub, use githubUrl as Payload URL, application/json as Content type, and bearer as Secret. Do not append /github to url or Copy address; those may contain the secret. Obtain bearer separately from this private tool result. Select the requested GitHub events; put action and branch conditions in the automation's instructions.${local}`,
+    note: `Paste url into the setup of the app that sends to this automation, and nowhere else: never repeat it in chat, notes, files or messages to other bots. An app that can't take the full address sends to endpoint with the header "Authorization: Bearer <bearer>". For GitHub, use githubUrl as Payload URL, application/json as Content type, and bearer as Secret. Do not append /github to url or Copy address; those may contain the secret. Obtain bearer separately from this private tool result. Select the requested GitHub events; put action and branch conditions in the automation's instructions. For MaxBounty, paste maxbountyUrl as the global postback URL exactly as given: its #MACRO# values are filled in by MaxBounty; each conversion also lands in the alerts inbox.${local}`,
   };
 }
 

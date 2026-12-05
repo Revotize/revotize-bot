@@ -8,6 +8,7 @@ import { t } from "@/lib/i18n";
 import { isRoutineProblemRun } from "@/lib/routines";
 import { loadWebhookCredentials, webhookCredentialStore } from "@/lib/webhook-credentials";
 import { AppEventsSection } from "./AppEventsSection";
+import { MaxBountyPostback } from "./MaxBountyPostback";
 import { type AutomationActions, useAllAutomationActions } from "./app-actions";
 import { FixButton, StatusMark } from "./parts";
 import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select";
@@ -117,6 +118,7 @@ export function AutomationPanel({ automation, sentence, onClose, onEdit, onDelet
                   </div>
                 ) : <p className="break-all font-mono text-[11px]">{t("automations.address.secretUnknown")}</p>}
                 <p>{t("automations.address.header")}</p>
+                {credential && <MaxBountyPostback endpointUrl={credential.endpointUrl} secret={credential.secret} onCopyFailed={() => actions.setError(t("automations.address.copyAddressFailed"))} />}
                 {webhook.eventTypes?.length ? <p>{t("automations.address.events", { events: webhook.eventTypes.join(", ") })}</p> : null}
                 <button type="button" disabled={Boolean(actions.busy)} onClick={() => { if (window.confirm(t("automations.address.replaceConfirm"))) void actions.copyAddress(webhook.id, true); }} className="flex items-center gap-1.5 rounded-lg border border-hairline/50 px-2.5 py-1.5 text-ink hover:bg-raised"><RotateCw size={12} />{t("automations.address.replace")}</button>
               </div>

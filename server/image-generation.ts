@@ -6,6 +6,7 @@ import { decodeGeneratedImage } from "./generated-image.ts";
 import { generateHiggsfieldImage, higgsfieldReady } from "./higgsfield-mcp.ts";
 import { mediaKey, type ConnectionCredentials, type KeySource } from "./media-connections.ts";
 import { MODELGO_API, MODELGO_HOST, modelgoCatalog, modelgoImageApi, modelgoNotOffered, modelgoRefusal } from "./modelgo-media.ts";
+import { openRouterKey, type OpenRouterKeySources } from "./openrouter-key.ts";
 
 export const IMAGE_GENERATION_TIMEOUT_MS = 120_000;
 const MAX_UPSTREAM_RESPONSE_BYTES = 15 * 1024 * 1024;
@@ -19,7 +20,7 @@ const geminiResponseSchema = z.object({
   candidates: z.array(z.object({ content: z.object({ parts: z.array(z.object({ thought: z.boolean().optional(), inlineData: z.object({ data: z.string() }).optional() })) }).optional() })),
 });
 
-export interface ImageCredentials extends ConnectionCredentials {
+export interface ImageCredentials extends ConnectionCredentials, OpenRouterKeySources {
   imageGen?: ImageGenerationConfig;
 }
 
@@ -189,6 +190,7 @@ const PROVIDERS: Record<ImageProvider, ImageProviderEntry> = {
   openrouter: {
     name: "OpenRouter",
     missing: "Add an OpenRouter API key first",
+    ownKey: (cfg) => openRouterKey(cfg),
     connection: "openrouter",
     url: () => "https://openrouter.ai/api/v1/images",
     body: (request) => ({ aspect_ratio: request.aspect ?? "1:1" }),

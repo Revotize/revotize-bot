@@ -6440,7 +6440,7 @@ bus.subscribe((event: RuntimeEvent) => {
       const toolAllowKey = configuredMcp === undefined ? null : providerResolvedToolAllowKey(providerInstanceId, providerTool, event.tool, configuredMcp, event.summary);
       const verdict = permission && asker && event.requestId
         ? heldAtSafetyFloor(event, autoVerdict(effectiveApprovalMode, event.tool, {
-          requiresExplicitApproval: event.requiresExplicitApproval,
+          requiresExplicitApproval: event.requiresExplicitApproval, asksEvenAtFull: event.asksEvenAtFull,
           commandAllowed: Boolean(command && commandAllowlist.matches(asker.id, command)),
           summary: event.summary, toolAllowed: savedToolGrant(toolAllowKey, asker.alwaysAllow, store.bot(asker.id)?.alwaysAllow), ownFilesRead: !guestDriven && !linkHeld && readsOwnFiles(DATA_DIR, asker.id, event), // never in a guest's turn: the folder holds its owner's memory
         }))

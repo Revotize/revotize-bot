@@ -14,7 +14,7 @@ import { conversationServerRank } from "../tool-usage.ts";
 import { modelContextWindow } from "../model-context-window.ts";
 import { assertImageTransport, chatImageBudget, chatToolImages, chatUserContent, type ChatContentPart } from "./chat-images.ts";
 import { promptHalves, volatileContextNote, withContextNote } from "./prompt-split.ts";
-import { createChatToolApproval, refusal } from "./chat-tool-approval.ts";
+import { createChatToolApproval, refusal, runsUnasked } from "./chat-tool-approval.ts";
 import { ChatProtocolError, ChatReasoningDetails, ChatToolCalls, CUT_REPLY_NOTE, cutReplyContinues, cutReplyWillContinue, object, redactAskQuestions, replayableToolCalls, toolArguments, type ChatToolCall } from "./openai-chat-protocol.ts";
 import { ContinuedReply, MaskedDeltas, maskSecretHalves } from "./cut-reply-text.ts";
 import { CORRECTIVE_ROUND, NUDGE_ANNOUNCED_ACTION, TEXT_ONLY_ATTACHMENT_NOTE, TEXT_ONLY_SCREENSHOT_NOTE, UNREADABLE_CALL } from "./openai-chat-prompts.ts";
@@ -506,6 +506,7 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
       open: (ask) => emit({
         ...base(turn.threadId, turnId), type: "request.opened", requestType: "permission",
         requestId: ask.id, tool: ask.tool, summary: ask.summary, allowSession: ask.grant !== undefined,
+        ...(ask.asksEvenAtFull ? { asksEvenAtFull: true } : {}),
       }),
       resolved: (ask, allowed, source) => emit({
         ...base(turn.threadId, turnId), type: "request.resolved", requestId: ask.id,
@@ -818,11 +819,11 @@ export function createOpenAIChatRuntime<Config>(options: RuntimeOptions<Config>)
                 tools.validate(call.function.name, args);
                 const shown = tools.view(call.function.name, args); title = shown.title;
                 const shownPreview = shown.input === args ? inputPreview : preview(shown.input);
-                // This runtime has no provider reviewer, so Full access is honoured here.
-                const full = (turn.approvalModeNow?.() ?? turn.approvalMode) === "full";
-                const floored = approval.floored({ full, threadId: turn.threadId, botId: turn.botId, shown, summary: shownPreview });
-                const allowed = !floored && (full || !shown.ask
-                  || await approval.ask(shown.permissionTool ?? shown.title, shownPreview ?? "This tool has no arguments.", shown.grant));
+                // This runtime has no provider reviewer, so Full access and Approve for me are honoured here.
+                const unasked = runsUnasked(shown, turn.approvalModeNow?.() ?? turn.approvalMode);
+                const floored = approval.floored({ unasked, threadId: turn.threadId, botId: turn.botId, shown, summary: shownPreview });
+                const allowed = !floored && (unasked
+                  || await approval.ask(shown.permissionTool ?? shown.title, shownPreview ?? "This tool has no arguments.", shown.grant, shown.userMcp === "write"));
                 abort.signal.throwIfAborted();
                 emit({ ...base(turn.threadId, turnId), type: "item.started", itemType: "tool", itemId: call.id,
                   title: shown.title, ...(shownPreview ? { input: shownPreview } : {}),

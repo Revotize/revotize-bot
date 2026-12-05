@@ -232,4 +232,11 @@ describe("an MCP tool's bare name", () => {
     expect(autoVerdict("full", "AskUserQuestion").approve).toBeNull();
     expect(autoVerdict("full", "mcp__my_agent__ask_user").approve).toBeNull();
   });
+
+  it("answers a user-added MCP write at no level, Full included, only through a saved grant", () => {
+    for (const mode of ["full", "auto", "custom", "edits", "ask"] as const) {
+      expect(autoVerdict(mode, "mcp__ads__update_campaign", { asksEvenAtFull: true })).toEqual({ approve: null, source: "no-grant" });
+      expect(autoVerdict(mode, "mcp__ads__update_campaign", { asksEvenAtFull: true, toolAllowed: true }).source).toBe("tool-allowlist");
+    }
+  });
 });

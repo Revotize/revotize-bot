@@ -163,6 +163,9 @@ export type RuntimeEvent = RuntimeEventBase &
         /** Provider asks to widen its configured sandbox. Only explicit Full
          * access may answer this automatically; Auto/remembered grants may not. */
         requiresExplicitApproval?: boolean;
+        /** A call that changes something outside the app (a write tool on an MCP server the person added): no approval
+         * level answers it, Full access included; only a person or a kept "Always allow" for that tool. */
+        asksEvenAtFull?: boolean;
         /** Whether the provider's own automatic reviewer was running when it
          * raised this request. Claude reports its effective permission mode in
          * its init frame and silently starts in Manual when Auto is unavailable

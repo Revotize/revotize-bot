@@ -3,10 +3,11 @@ import { newId, type RequestOutcome } from "../contracts.ts";
 import { floorBlockForToolCall, type FloorBlock } from "../safety-floor-gate.ts";
 import type { AskQuestion } from "../../shared/ask-question.ts";
 import type { ChatToolCallView } from "./chat-mcp-tools.ts";
+import type { ApprovalMode } from "../../shared/approval-mode.ts";
 import { REFUSED_NEXT_STEP } from "../reply-habits.ts";
 
 /** `grant`: what "Always allow this session" would keep allowed; absent when the card can only allow once. */
-interface Ask { id: string; tool: string; summary: string; grant?: string }
+interface Ask { id: string; tool: string; summary: string; grant?: string; asksEvenAtFull?: true }
 type Source = "user" | "timeout" | "system";
 
 interface Card {
@@ -21,6 +22,14 @@ export function refusal(block: FloorBlock | null, notice: (line: string) => void
   if (!block) return `Permission denied or expired; the tool was not executed.${REFUSED_NEXT_STEP}`;
   notice(block.line);
   return block.reason;
+}
+
+/** Whether the gate runs a call with no card at this level. A write on a server the person added asks even at Full access
+ * (a kept "Always allow" still covers it); a read there runs from Approve for me up. */
+export function runsUnasked(shown: ChatToolCallView, mode: ApprovalMode | undefined): boolean {
+  if (!shown.ask) return true;
+  if (shown.userMcp === "write") return false;
+  return mode === "full" || (mode === "auto" && shown.userMcp === "read");
 }
 
 export function createChatToolApproval(options: {
@@ -39,16 +48,17 @@ export function createChatToolApproval(options: {
   const covered = (grant?: string): boolean => grant !== undefined && options.granted?.has(grant) === true;
   return {
     covered,
-    /** The floor's block, already logged, for a call this gate would answer itself (Full access or a kept session
-     * allow), or null. A card a person answers is never touched. */
-    floored(call: { full: boolean; threadId: string; botId?: string; shown: ChatToolCallView; summary?: string }): FloorBlock | null {
-      if (!call.shown.ask || !(call.full || covered(call.shown.grant))) return null;
+    /** The floor's block, already logged, for a call this gate would answer itself (`unasked`: the level runs it, or a
+     * kept session allow), or null. A card a person answers is never touched. */
+    floored(call: { unasked: boolean; threadId: string; botId?: string; shown: ChatToolCallView; summary?: string }): FloorBlock | null {
+      if (!call.shown.ask || !(call.unasked || covered(call.shown.grant))) return null;
       return floorBlockForToolCall({ threadId: call.threadId, botId: call.botId, tool: call.shown.title, summary: call.summary, input: call.shown.input });
     },
-    ask(tool: string, summary: string, grant?: string): Promise<boolean> {
+    /** `asksEvenAtFull`: no level answers the card, only a person or a kept allow. */
+    ask(tool: string, summary: string, grant?: string, asksEvenAtFull = false): Promise<boolean> {
       if (closed || options.signal.aborted) return Promise.resolve(false);
       if (covered(grant)) return Promise.resolve(true);
-      const ask: Ask = { id: newId(), tool, summary, ...(grant !== undefined && options.granted ? { grant } : {}) };
+      const ask: Ask = { id: newId(), tool, summary, ...(grant !== undefined && options.granted ? { grant } : {}), ...(asksEvenAtFull ? { asksEvenAtFull: true as const } : {}) };
       return new Promise((resolve) => {
         let timer: ReturnType<typeof setTimeout>;
         const card: Card = {

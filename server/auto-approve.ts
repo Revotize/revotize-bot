@@ -100,6 +100,8 @@ export function autoVerdict(
   context?: {
     /** The provider asks to widen its sandbox rather than perform one action; only explicit Full may answer. */
     requiresExplicitApproval?: boolean;
+    /** No level answers this ask, Full access included; only a saved grant for the tool or a person. */
+    asksEvenAtFull?: boolean;
     /** Exact bot/provider/folder/command match against the person's saved rules. */
     commandAllowed?: boolean;
     /** Exact provider/server/tool/config match against a person's saved MCP tool grant. */
@@ -112,6 +114,9 @@ export function autoVerdict(
 ): AutoVerdict {
   if (ASKS_A_PERSON.has(bareToolName(tool))) {
     return { approve: null, source: "no-grant" };
+  }
+  if (context?.asksEvenAtFull) {
+    return context.toolAllowed ? { approve: `approved ${tool} (always allowed)`, source: "tool-allowlist" } : { approve: null, source: "no-grant" };
   }
   // Full's promise is literal, sandbox widening included; entering Full is consent-gated by the bot PATCH endpoint.
   if (mode === "full") return { approve: `approved ${tool} (full access)`, source: "full-access" };

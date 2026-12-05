@@ -36,6 +36,7 @@ import type { ServerText } from "../../shared/server-text.ts";
 import { allowsTool, canUseMcpServer, parseToolScope, type ToolScope } from "../../shared/tool-scope.ts";
 import { OWN_APPS_SERVER } from "../../shared/own-apps.ts";
 import { CHAT_TOOL_LIMIT, type ToolBudget } from "../../shared/tool-budget.ts";
+import { classifyUserMcpTool, type UserMcpToolClass } from "./user-mcp-tool-class.ts";
 
 export { chatToolNotices, joinLateChatTools, mergedServersNotice, refitChatTools, searchedServersNotice, toolLimitNotices, trimmedToolsNotice } from "./chat-mcp-notices.ts";
 
@@ -46,7 +47,8 @@ export interface ChatToolDefinition {
 export interface ChatToolResult { text: string; ok: boolean; images?: ChatImagePart[] }
 /** How a call is shown and granted. A grant names the exact tool on the server as launched; the
  * person's own computer never gets a session-wide one. */
-export interface ChatToolCallView { title: string; /** mcp__<server>__<tool>: the name a saved grant knows it by. */ permissionTool?: string; input: Record<string, unknown>; ask: boolean; grant?: string }
+export interface ChatToolCallView { title: string; /** mcp__<server>__<tool>: the name a saved grant knows it by. */ permissionTool?: string; input: Record<string, unknown>; ask: boolean; grant?: string;
+  /** Set for a tool on a server the person added: whether it reads or writes (see classifyUserMcpTool). */ userMcp?: UserMcpToolClass }
 /** A dispatched operation may already have taken effect: never retry it through a new round. */
 export class ChatToolSessionError extends Error {}
 /** The model called a tool this turn did not list, such as one the tool limit left out. */
@@ -80,6 +82,8 @@ type Server = { command: string; args: string[]; env: Record<string, string> };
 /** `required`: a server the turn must not run without (see `mustHave` in mountChatTools). */
 type RegisteredTool = { client: ChatMcpClient; server: string; launch: string; builtInBrowser: boolean; agents: boolean; hostComputer: boolean; required: boolean; name: string; schema: ValidateFunction; searched: boolean;
   /** The server marks the call as changing nothing (MCP `annotations.readOnlyHint`), so ending it early has no effect. */ readOnly?: boolean;
+  /** The tool's MCP `annotations` as listed. */ annotations?: Record<string, unknown>;
+  /** The server is one the person added, not one the harness mounts. */ userAdded: boolean;
   /** Listed from this computer's last start while this one finishes: a call waits for it. */ ready?: Promise<void> };
 function chatToolName(server: string, tool: string): string {
   return `${server}_${tool}`.toLowerCase().replace(/[^a-z0-9_]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 64) || "mcp_tool";
@@ -601,7 +605,7 @@ export async function mountChatTools(integrations: SendTurnInput["integrations"]
         (Object.keys(constraints).length ? " Additional argument constraints (validated before execution): " + JSON.stringify(constraints) : "");
       const name = listedAs.get(origin.client)?.get(tool.name) ?? uniqueName(chatToolName(origin.server, tool.name), (candidate) => reserved.has(candidate)
         || registered.has(candidate) || candidate === standIn?.definition.function.name || staged.some((entry) => entry.definition.function.name === candidate));
-      staged.push({ tool: { ...origin, name: tool.name, schema, readOnly: object(tool.annotations) && tool.annotations.readOnlyHint === true }, definition: { type: "function", function: { name, description, parameters } } });
+      staged.push({ tool: { ...origin, name: tool.name, schema, readOnly: object(tool.annotations) && tool.annotations.readOnlyHint === true, ...(object(tool.annotations) ? { annotations: tool.annotations } : {}) }, definition: { type: "function", function: { name, description, parameters } } });
     }
     if (Buffer.byteLength(JSON.stringify([...definitions, ...staged.map((entry) => entry.definition)])) > CATALOG_BYTES) throw new Error("MCP tool catalog exceeds the 1MB limit");
     for (const { tool, definition } of staged) {
@@ -672,7 +676,7 @@ export async function mountChatTools(integrations: SendTurnInput["integrations"]
           const name = searchedAs.get(origin.client)?.get(tool.name) ?? uniqueName(chatToolName(origin.server, tool.name), (candidate) => catalogReserved.has(candidate) || catalog.has(candidate));
           keepName(searchedAs, origin.client, tool.name, name);
           catalogReserved.add(name);
-          catalog.set(name, { ...origin, name: tool.name, schema });
+          catalog.set(name, { ...origin, name: tool.name, schema, ...(object(tool.annotations) ? { annotations: tool.annotations } : {}) });
           entries.push({ ...tool, name });
         }
       }
@@ -767,7 +771,7 @@ export async function mountChatTools(integrations: SendTurnInput["integrations"]
       // hashes the descriptor (no credential kept); machine bridges mint a bearer per turn, so theirs last a turn.
       const launch = createHash("sha256").update(JSON.stringify(descriptor)).digest("hex");
       const origin: ToolOrigin = { client, server: name, launch, builtInBrowser: descriptor === integrations?.browser, agents: descriptor === agentsServer,
-        hostComputer, required: index < builtIns && mustHave(descriptor), searched: searchable.has(name), ...(host?.state === "pending" ? { ready: host.ready } : {}) };
+        hostComputer, required: index < builtIns && mustHave(descriptor), userAdded: index >= builtIns, searched: searchable.has(name), ...(host?.state === "pending" ? { ready: host.ready } : {}) };
       return { origin, tools, host };
     };
     for (const first of [true, false]) for (const index of servers.keys()) {
@@ -818,8 +822,10 @@ export async function mountChatTools(integrations: SendTurnInput["integrations"]
     const runs = target(tool, args);
     if (runs === undefined || tool.agents) return { title, input: args, ask: false };
     const grant = !tool.hostComputer ? JSON.stringify([tool.server, tool.launch, runs]) : undefined, permissionTool = `mcp__${tool.server}__${runs}`;
-    if (!tool.searched || tool.name !== CALL_TOOL) return { title, permissionTool, input: args, ask: true, ...(grant ? { grant } : {}) };
-    return { title: chatToolName(tool.server, runs), permissionTool, input: object(args.arguments) ? args.arguments : {}, ask: true, ...(grant ? { grant } : {}) };
+    const shown = { permissionTool, ask: true, ...(grant ? { grant } : {}),
+      ...(tool.userAdded ? { userMcp: classifyUserMcpTool(runs, tool.name === runs ? tool.annotations : undefined, tool.server) } : {}) };
+    if (!tool.searched || tool.name !== CALL_TOOL) return { title, input: args, ...shown };
+    return { title: chatToolName(tool.server, runs), input: object(args.arguments) ? args.arguments : {}, ...shown };
   };
   const view = (name: string, args: Record<string, unknown>): ChatToolCallView => {
     if (name === standIn?.definition.function.name) return { title: name, input: args, ask: false };

@@ -37,6 +37,8 @@ export interface SettingsContext {
   storage?: boolean;
   /** this place's server can repeat a computer task's saved steps (a Mac) */
   savedSteps?: boolean;
+  /** upstream cloud and marketing entries are shown (`features.cloudMenu` or OMB_SHOW_CLOUD_MENU=1) */
+  cloudMenu?: boolean;
 }
 
 export interface SettingsPage {
@@ -279,7 +281,7 @@ export const SETTINGS_INDEX: readonly SettingsIndexEntry[] = [
   { id: "bubbles", page: "appearance", anchor: "look", labelKey: "settings.userBubbles.simpleTitle", synonyms: ["message color", "my messages", "bubbles"] },
   { id: "tool-calls", page: "appearance", anchor: "chat", labelKey: "settings.appearance.chat", synonyms: ["tool calls", "this run", "chat width", "font", "typeface", "text size", "font size", "larger text"] },
   { id: "layout", page: "appearance", anchor: "appearance", labelKey: "settings.appearance.layout", advanced: true, synonyms: ["show your computers", "rail", "window frame", "title bar", "threads", "tools layout", "pinned", "circles", "universal pins", "pinned panels"] },
-  { id: "skill-burger-switch", page: "features", anchor: "features", labelKey: "settings.features.skillBurger", topFor: ["skill burger", "skill burgers"], synonyms: ["burger", "saved runs", "workflows"] },
+  { id: "skill-burger-switch", page: "features", anchor: "features", labelKey: "settings.features.skillBurger", when: (ctx) => ctx.cloudMenu === true, topFor: ["skill burger", "skill burgers"], synonyms: ["burger", "saved runs", "workflows"] },
   { id: "thread-tabs", page: "features", anchor: "features", labelKey: "settings.features.threadTabs", synonyms: ["tabs", "threads"] },
   { id: "suggested-replies", page: "features", anchor: "features", labelKey: "settings.features.suggestedReplies", synonyms: ["suggestions", "autocomplete", "next reply", "tab"] },
   { id: "promotions", page: "features", anchor: "features", labelKey: "settings.features.promotions", synonyms: ["ads", "offers", "upgrade messages", "sponsor"] },

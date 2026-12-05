@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const session = vi.hoisted(() => ({ noteRefusedRequest: vi.fn() }));
 vi.mock("@/lib/session-ended", () => ({ noteRefusedRequest: session.noteRefusedRequest }));
 
-import { LiveConnectionStrip, RECONNECTING_AFTER_MS, CONNECTION_HELP_AFTER_MS } from "./LiveConnectionStrip";
+import { LiveConnectionStrip, RECONNECTING_AFTER_MS, CONNECTION_HELP_AFTER_MS, ONLINE_RECHECK_MS } from "./LiveConnectionStrip";
 import { t } from "@/lib/i18n";
 import { markCloudAsleep, resetCloudPowerForTests } from "@/lib/cloud-power";
 
@@ -43,6 +43,29 @@ it("says the device is offline at once", () => {
   expect(container.textContent).toContain(t("liveConnection.offline"));
   act(() => { window.dispatchEvent(new Event("online")); });
   expect(container.textContent).toBe("");
+});
+
+const deviceOffline = (offline: boolean) => vi.spyOn(navigator, "onLine", "get").mockReturnValue(!offline);
+
+it("says the device is offline at first paint when the browser already is", () => {
+  deviceOffline(true);
+  draw(false);
+  expect(container.textContent).toBe(t("liveConnection.offline"));
+});
+
+it("catches an offline that came before it listened, on mount, on pageshow and while the stream is down", async () => {
+  draw(false);
+  expect(container.textContent).toBe("");
+  const onLine = deviceOffline(true);
+  await act(async () => { await vi.advanceTimersByTimeAsync(ONLINE_RECHECK_MS); });
+  expect(container.textContent).toBe(t("liveConnection.offline"));
+  onLine.mockReturnValue(true);
+  act(() => { window.dispatchEvent(new Event("pageshow")); });
+  expect(container.textContent).toBe("");
+  draw(true);
+  onLine.mockReturnValue(false);
+  act(() => { window.dispatchEvent(new Event("pageshow")); });
+  expect(container.textContent).toBe(t("liveConnection.offline"));
 });
 
 it.each([true, false])("offers help and a retry after a prolonged connection failure (hydrated: %s)", async (hydrated) => {

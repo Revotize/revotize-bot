@@ -9244,7 +9244,7 @@
   "botIdentity.useOrgIcon": "Gunakan ikon {name}",
   "botIdentity.uploadUnusable": "Gambar yang diunggah tidak dapat digunakan sebagai avatar",
   "app.openBotList": "Buka daftar bot",
-  "about.tagline": "Rumah desktop untuk agen Anda, dibangun di atas {app}: sumber terbuka, berlisensi Apache 2.0.",
+  "about.tagline": "Rumah desktop untuk agen Anda: sumber terbuka, berlisensi Apache 2.0.",
   "about.docs": "Dokumentasi",
   "about.releases": "Rilis",
   "about.license": "Lisensi",

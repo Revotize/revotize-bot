@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { appVersion } from "@/lib/app-links";
 import { setLocale } from "@/lib/i18n";
-import { AboutDialog, aboutVersionLines } from "./AboutDialog";
+import { AboutDialog, aboutVersionLines, LicensesPanel } from "./AboutDialog";
 
 function about(page: object): string {
   vi.stubGlobal("window", page);
@@ -39,6 +39,22 @@ describe("About", () => {
     const html = about({ ogb: { platform: "darwin" }, location: { host: "bots.example.test" } });
     expect(html).toContain(`>Version ${appVersion()} · macOS</p>`);
     expect(html).not.toContain("Connected to");
+  });
+
+  it("keeps the upstream project out of its tagline and offers the licenses beside the License link", () => {
+    const html = about({ location: { host: "bots.example.test" } });
+    expect(html).toContain("A desktop home for your agents: open source, Apache 2.0 licensed.");
+    expect(html).not.toContain("built on");
+    expect(html).not.toContain("OpenMausBot");
+    expect(html).toMatch(/>License<\/button>[\s\S]*aria-expanded="false"[^>]*>Licenses<\/button>/);
+    expect(html).not.toContain('id="about-licenses"');
+  });
+
+  it("the licenses view names Apache 2.0 and the project it is based on, with LICENSE and NOTICE", () => {
+    const html = renderToStaticMarkup(createElement(LicensesPanel));
+    expect(html).toContain("is licensed under the Apache License, Version 2.0. It is based on OpenMausBot");
+    expect(html).toContain(">License</button>");
+    expect(html).toContain(">NOTICE</button>");
   });
 
   it("names the server as it was saved, in the person's language", () => {

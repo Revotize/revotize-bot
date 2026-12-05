@@ -9334,7 +9334,7 @@
   "botIdentity.useOrgIcon": "{name} のアイコンを使う",
   "botIdentity.uploadUnusable": "アップロードした画像はアバターとして使用できませんでした",
   "app.openBotList": "ボットの一覧を開く",
-  "about.tagline": "エージェントのためのデスクトップの拠点。{app} を基盤に構築された、Apache 2.0 ライセンスのオープンソースです。",
+  "about.tagline": "エージェントのためのデスクトップの拠点。Apache 2.0 ライセンスのオープンソースです。",
   "about.docs": "ドキュメント",
   "about.releases": "リリース",
   "about.license": "ライセンス",

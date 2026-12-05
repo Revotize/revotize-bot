@@ -10,24 +10,29 @@ type ThemeColorMeta = {
 
 export type ThemeColorDocument = {
   head: {
-    querySelector(selector: string): ThemeColorMeta | null;
+    querySelectorAll(selector: string): ArrayLike<ThemeColorMeta>;
     appendChild(node: ThemeColorMeta): void;
   } | null;
   createElement(tag: string): ThemeColorMeta;
 };
 
-/** Writes a skin surface onto the theme-color meta. Refuses anything that is
- * not a hex color, so a custom property or an empty read cannot reach Safari. */
+/** First paint's theme-color, per system scheme, before a skin is worn: index.html's media metas carry the same. */
+export const FIRST_PAINT_THEME_COLOR = { light: "#fcfcfc", dark: "#121212" } as const;
+
+/** Writes a skin surface onto every theme-color meta, the light and the dark scheme's alike: the worn skin is the
+ * person's choice whatever the system scheme. Refuses anything that is not a hex color, so a custom property or an
+ * empty read cannot reach Safari. */
 export function applyThemeColor(color: string, doc: ThemeColorDocument): boolean {
   const surface = color.trim();
   if (!SURFACE.test(surface) || !doc.head) return false;
-  const found = doc.head.querySelector('meta[name="theme-color"]');
-  const meta = found ?? doc.createElement("meta");
-  if (!found) {
+  const found = Array.from(doc.head.querySelectorAll('meta[name="theme-color"]'));
+  if (!found.length) {
+    const meta = doc.createElement("meta");
     meta.setAttribute("name", "theme-color");
     doc.head.appendChild(meta);
+    found.push(meta);
   }
-  meta.setAttribute("content", surface);
+  for (const meta of found) meta.setAttribute("content", surface);
   return true;
 }
 

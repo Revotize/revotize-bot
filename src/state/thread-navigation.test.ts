@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { setTeamChats } from "./team-chats";
-import { markedThread, openBotRow, openRoomThread } from "./thread-navigation";
+import { markedThread, openBotRow, openOnLaunch, openRoomThread } from "./thread-navigation";
 
 type Task = { threadId: string; activity?: string; unread?: boolean; busy?: boolean; routineRunId?: string; archivedAt?: number; createdAt?: number; updatedAt?: number };
 const chief = (tasks: Task[], threadId = "main", mainThreadId = "main") => ({ id: "cos", threadId, mainThreadId, tasks: [{ threadId: "main", createdAt: 1 }, ...tasks] });
@@ -82,5 +82,35 @@ describe("a hand-off's chip for work in a room", () => {
   it("opens the room when it names no thread, or one the room no longer has", () => {
     expect(clicked({ groupId: "room" })).toEqual([{ type: "select", id: "room" }]);
     expect(clicked({ groupId: "room", threadId: "deleted" })).toEqual([{ type: "select", id: "room" }]);
+  });
+});
+
+describe("the first view after launch", () => {
+  const launch = (bot: ReturnType<typeof chief>, remembered: { id: string; threadId?: string } | null, rooms: ReturnType<typeof chief>[] = [], selectedId = bot.id) => {
+    const dispatch = vi.fn();
+    openOnLaunch(dispatch, { bots: [bot], groups: rooms, selectedId }, false, remembered);
+    return dispatch.mock.calls.map(([action]) => action);
+  };
+
+  it("stays on the side thread the browser had open instead of jumping to Main", () => {
+    expect(launch(chief([{ threadId: "side" }], "side"), { id: "cos", threadId: "side" })).toEqual([]);
+  });
+
+  it("switches to the remembered thread when the server names another one", () => {
+    expect(launch(chief([{ threadId: "side" }]), { id: "cos", threadId: "side" })).toEqual([{ type: "switchTask", botId: "cos", threadId: "side" }]);
+  });
+
+  it("goes where the bot opens when the remembered thread is gone, belongs to another bot or was never stored", () => {
+    const home = [{ type: "switchTask", botId: "cos", threadId: "main" }];
+    expect(launch(chief([{ threadId: "side" }], "side"), { id: "cos", threadId: "gone" })).toEqual(home);
+    expect(launch(chief([{ threadId: "side" }], "side"), { id: "other", threadId: "side" })).toEqual(home);
+    expect(launch(chief([{ threadId: "side" }], "side"), { id: "cos" })).toEqual(home);
+    expect(launch(chief([{ threadId: "side" }], "side"), null)).toEqual(home);
+  });
+
+  it("reopens a room's remembered thread", () => {
+    const room = { ...chief([{ threadId: "room-side" }]), id: "room" };
+    expect(launch(chief([]), { id: "room", threadId: "room-side" }, [room], "room")).toEqual([{ type: "switchGroupTask", groupId: "room", threadId: "room-side" }]);
+    expect(launch(chief([]), { id: "room", threadId: "gone" }, [room], "room")).toEqual([]);
   });
 });

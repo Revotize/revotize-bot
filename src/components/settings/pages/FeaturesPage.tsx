@@ -51,7 +51,7 @@ export function FeaturesPage() {
   return (
     <SettingsGroup block="features">
       <SettingsRows>
-        <FeatureRow name="skillBurger" />
+        {ctx.cloudMenu && <FeatureRow name="skillBurger" />}
         <FeatureRow name="threadTabs" />
         <FeatureRow name="suggestedReplies" />
         {ctx.advanced && <FeatureRow name="skillsLibrary" />}

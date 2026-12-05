@@ -11,6 +11,7 @@ import {
   placeMenuItems,
   planUsageSummary,
   profileInitials,
+  AccountAvatar,
   profileMenuItems,
   railFootBeside,
   resetsIn,
@@ -573,6 +574,18 @@ describe("Simple mode's account menu", () => {
     const move = [{ key: "cloud-move", label: "Moving to My Cloud…", title: "Moving your bots to My Cloud… 34 of 120 chats", onSelect: noop }];
     expect(groups(build({ simple: undefined, move }))).toEqual([["cloud-move"], ["account"], ["phone-devices", "settings", "plan"], ["support"]]);
     expect(groups(build({ simple: undefined }))).toEqual([["account"], ["phone-devices", "settings", "plan"], ["support"]]);
+  });
+
+  it("the account avatar draws a person, not a question mark, wherever it is worn; a name or email keeps its initials", () => {
+    for (const size of [26, 28, 30, 32, 36]) {
+      const nameless = renderToStaticMarkup(createElement(AccountAvatar, { profile: {}, size }));
+      expect(nameless).toContain("data-account-nameless");
+      expect(nameless).not.toContain("?");
+    }
+    expect(renderToStaticMarkup(createElement(AccountAvatar, { profile: undefined, size: 28 }))).toContain("data-account-nameless");
+    const named = renderToStaticMarkup(createElement(AccountAvatar, { profile: { email: "you@x.dev" }, size: 28 }));
+    expect(named).toContain(">Y</div>");
+    expect(named).not.toContain("data-account-nameless");
   });
 
   it("draws a person instead of a question mark for someone with no name, at the trigger's own size", () => {

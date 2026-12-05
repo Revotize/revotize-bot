@@ -9101,7 +9101,7 @@
   "botIdentity.useOrgIcon": "ใช้ไอคอน {name}",
   "botIdentity.uploadUnusable": "ใช้รูปภาพที่อัปโหลดเป็นรูปประจำตัวไม่ได้",
   "app.openBotList": "เปิดรายชื่อบอท",
-  "about.tagline": "เดสก์ท็อปสำหรับ agent ของคุณ สร้างบน {app}: โอเพนซอร์ส ใช้สัญญาอนุญาต Apache 2.0",
+  "about.tagline": "เดสก์ท็อปสำหรับ agent ของคุณ: โอเพนซอร์ส ใช้สัญญาอนุญาต Apache 2.0",
   "about.docs": "เอกสาร",
   "about.releases": "รุ่นที่เผยแพร่",
   "about.license": "สัญญาอนุญาต",

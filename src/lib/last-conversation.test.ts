@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { LAST_CONVERSATION_KEY, readLastConversation, rememberConversation } from "./last-conversation";
+import { LAST_CONVERSATION_KEY, openConversationThread, readLastConversation, rememberConversation } from "./last-conversation";
 
 const surface = (initial: Record<string, string> = {}) => {
   const stored = new Map<string, string>(Object.entries(initial));
@@ -30,8 +30,29 @@ describe("last conversation", () => {
     const store = surface();
     vi.stubGlobal("localStorage", store);
     rememberConversation("room-7");
-    expect(store.stored.get(LAST_CONVERSATION_KEY)).toBe("room-7");
-    expect(readLastConversation()).toBe("room-7");
+    expect(readLastConversation()).toEqual({ id: "room-7" });
+    rememberConversation("bot-1", "side");
+    expect(JSON.parse(store.stored.get(LAST_CONVERSATION_KEY)!)).toEqual({ id: "bot-1", threadId: "side" });
+    expect(readLastConversation()).toEqual({ id: "bot-1", threadId: "side" });
+  });
+
+  it("reads a bare id stored by an older build", () => {
+    vi.stubGlobal("localStorage", surface({ [LAST_CONVERSATION_KEY]: "bot-1" }));
+    expect(readLastConversation()).toEqual({ id: "bot-1" });
+  });
+
+  it("ignores stored JSON without an id", () => {
+    for (const raw of ['{"threadId":"t"}', "{broken", '{"id":""}']) {
+      vi.stubGlobal("localStorage", surface({ [LAST_CONVERSATION_KEY]: raw }));
+      expect(readLastConversation()).toBeNull();
+    }
+  });
+
+  it("openConversationThread names the open bot's or room's thread", () => {
+    const state = { bots: [{ id: "b", threadId: "bt" }], groups: [{ id: "g", threadId: "gt" }] };
+    expect(openConversationThread({ ...state, selectedId: "b" })).toBe("bt");
+    expect(openConversationThread({ ...state, selectedId: "g" })).toBe("gt");
+    expect(openConversationThread({ ...state, selectedId: "" })).toBeUndefined();
   });
 
   it("a throwing storage surface never breaks reads or writes", () => {

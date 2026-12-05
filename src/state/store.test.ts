@@ -3058,12 +3058,12 @@ describe("restoring the open conversation", () => {
       stream.send(hello());
       await settle();
       expect(seen.selectedId).toBe("bot-1");
-      expect(stored.get(LAST_CONVERSATION_KEY)).toBe("bot-1");
+      expect(JSON.parse(stored.get(LAST_CONVERSATION_KEY)!).id).toBe("bot-1");
 
       flushSync(() => dispatch({ type: "select", id: "bot-2" }));
       await settle();
       expect(seen.selectedId).toBe("bot-2");
-      expect(stored.get(LAST_CONVERSATION_KEY)).toBe("bot-2");
+      expect(JSON.parse(stored.get(LAST_CONVERSATION_KEY)!).id).toBe("bot-2");
     });
 
     it("a pressed Steer that stays queued says why: pictures anywhere, any held room steer, and a plain 1:1 queued answer stays quiet", async () => {
@@ -3272,7 +3272,7 @@ describe("restoring the open conversation", () => {
       stream.send(hello());
       await settle();
       expect(seen.selectedId).toBe("room-1");
-      expect(stored.get(LAST_CONVERSATION_KEY)).toBe("room-1");
+      expect(JSON.parse(stored.get(LAST_CONVERSATION_KEY)!)).toEqual({ id: "room-1", threadId: "room-thread" });
     });
 
     it("the provider restores the notification tray pin remembered on this device (email 1a1a4fb0)", async () => {

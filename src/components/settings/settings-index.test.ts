@@ -24,6 +24,13 @@ const PEOPLE = {
   "a team admin": fullContext({ desktop: false, here: false, cloud: true, team: true, admin: true, plan: false, environments: false }),
 };
 
+describe("the Skill Burger switch in search", () => {
+  it("is found only where the cloud menu is on", () => {
+    expect(find("skill burger").map((hit) => hit.entry.id)).not.toContain("skill-burger-switch");
+    expect(find("skill burger", fullContext({ cloudMenu: true })).map((hit) => hit.entry.id)).toContain("skill-burger-switch");
+  });
+});
+
 describe("the pages", () => {
   it("lists the place's pages, then Your account, then This app, in one fixed order", () => {
     expect(ids(fullContext())).toEqual([...PLACE_PAGES, "features", "account", "plan", "app", "general", "appearance", "privacy"]);

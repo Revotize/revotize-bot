@@ -2,6 +2,7 @@
 import { createContext, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { personWrote } from "../../shared/person-wait";
 import { api } from "@/state/api";
+import { isNewChatThread } from "@/state/new-chat";
 import type { Message } from "@/state/store";
 import { exchangeEnded, exchangesOf, type BotExchangeEntry, type JobRead } from "./bot-exchanges";
 import { t } from "./i18n";
@@ -23,7 +24,13 @@ export function latestPersonTurn(messages: readonly Message[]): number | undefin
   return messages.findLast((message) => personWrote(message) && !message.id.startsWith("optimistic-"))?.at;
 }
 
-export function useBotExchanges(threadId: string | undefined, since: number | undefined, working: boolean): BotExchanges {
+/** A blank new chat's thread does not exist on the server until its first send, so it has no job to read. */
+export function jobThread(threadId: string | undefined): string | undefined {
+  return isNewChatThread(threadId) ? undefined : threadId;
+}
+
+export function useBotExchanges(openThreadId: string | undefined, since: number | undefined, working: boolean): BotExchanges {
+  const threadId = jobThread(openThreadId);
   const key = threadId ? `${threadId}:${since ?? ""}` : "";
   const [read, setRead] = useState<{ key: string; job: JobRead } | null>(null);
   const latest = useRef(read);
@@ -74,7 +81,8 @@ export function useBotExchanges(threadId: string | undefined, since: number | un
 
 /** An exchange opened from an earlier request, which the read from the person's latest message no longer covers. The
  * server's job read takes every hand-off still open at `since`, so reading from its "Sent to" row finds it. */
-export function useEarlierExchange(threadId: string | undefined, id: string | undefined, since: number | undefined, covered: boolean): BotExchangeEntry | undefined {
+export function useEarlierExchange(openThreadId: string | undefined, id: string | undefined, since: number | undefined, covered: boolean): BotExchangeEntry | undefined {
+  const threadId = jobThread(openThreadId);
   const [found, setFound] = useState<{ id: string; entry: BotExchangeEntry } | null>(null);
   const teammate = t("chat.botExchange.teammate");
   useEffect(() => {

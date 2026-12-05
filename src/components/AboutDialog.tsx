@@ -1,10 +1,11 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   APP_NAME,
   APP_REPOSITORY,
   DOCS_URL,
   LICENSE_URL,
+  NOTICE_URL,
   RELEASES_URL,
   appVersion,
   openExternalLink,
@@ -31,6 +32,11 @@ export function aboutVersionLines({ app, bundle, platform, server }: {
 export function AboutDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const server = useOtherServerName(open);
+  const [licenses, setLicenses] = useState(false);
+
+  useEffect(() => {
+    if (!open) setLicenses(false);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -67,14 +73,19 @@ export function AboutDialog({ open, onClose }: { open: boolean; onClose: () => v
         <p className="mt-1 text-[13px] text-ink-secondary">{version}</p>
         {connected && <p className="mt-0.5 text-[13px] text-ink-secondary">{connected}</p>}
         <p className="mt-3 text-[13px] leading-relaxed text-ink-secondary">
-          {t("about.tagline", { app: APP_NAME })}
+          {t("about.tagline")}
         </p>
         <div className="mt-4 flex flex-wrap justify-center gap-x-4 gap-y-1.5 text-[13px]">
           <AboutLink href={APP_REPOSITORY} label="GitHub" />
           <AboutLink href={DOCS_URL} label={t("about.docs")} />
           <AboutLink href={RELEASES_URL} label={t("about.releases")} />
           <AboutLink href={LICENSE_URL} label={t("about.license")} />
+          <button type="button" aria-expanded={licenses} aria-controls="about-licenses" onClick={() => setLicenses((shown) => !shown)}
+            className="text-accent hover:underline">
+            {t("about.licenses")}
+          </button>
         </div>
+        {licenses && <LicensesPanel />}
         <button
           ref={closeRef}
           type="button"
@@ -85,6 +96,20 @@ export function AboutDialog({ open, onClose }: { open: boolean; onClose: () => v
         </button>
       </div>
     </div>
+  );
+}
+
+export function LicensesPanel() {
+  return (
+    <section id="about-licenses" aria-label={t("about.licenses")}
+      className="mt-4 rounded-xl border border-hairline/50 bg-raised p-3 text-left text-[12px] leading-relaxed text-ink-secondary">
+      <p>{t("about.licensesBody", { product: productName(), upstream: APP_NAME })}</p>
+      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+        <AboutLink href={LICENSE_URL} label={t("about.license")} />
+        <AboutLink href={NOTICE_URL} label={t("about.notice")} />
+        <AboutLink href={APP_REPOSITORY} label={APP_NAME} />
+      </div>
+    </section>
   );
 }
 

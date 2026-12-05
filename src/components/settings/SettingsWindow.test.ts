@@ -102,6 +102,17 @@ describe("the Settings window", () => {
     expect(render("app")).not.toContain('data-settings-block="typing"');
   });
 
+  it("links to the upstream Help Center and feedback chat only when the cloud menu is on", () => {
+    fixture.advanced = true;
+    const plain = render("app");
+    expect(plain).not.toContain("Help Center");
+    expect(plain).not.toContain("Send feedback");
+    fixture.config = { features: { cloudMenu: true } };
+    const cloud = render("app");
+    expect(cloud).toContain("Help Center");
+    expect(cloud).toContain("Send feedback");
+  });
+
   it("lands a link to a page Simple doesn't list there, marked as an Advanced setting, and stays in Simple", () => {
     fixture.advanced = false;
     const general = render("general");
@@ -285,7 +296,7 @@ describe("Settings → Features", () => {
   const featureSwitches = () => Object.fromEntries(fixture.switches.map((props) => [(props as { "data-feature-switch"?: string })["data-feature-switch"], props.checked]).filter(([name]) => name));
 
   it("is in Simple mode's list, with Skill Burger on and thread tabs off by default, and no switch for the room feed", () => {
-    fixture.config = { features: { skillBurger: true, threadTabs: false, roomFeed: true } };
+    fixture.config = { features: { cloudMenu: true, skillBurger: true, threadTabs: false, roomFeed: true } };
     const html = render("features");
     expect(navPages(html)).toContain("features");
     expect(html).toContain("Skill Burger");
@@ -295,9 +306,16 @@ describe("Settings → Features", () => {
     expect(html).not.toContain("Room feed");
   });
 
+  it("leaves Skill Burger out of Features unless the cloud menu is on", () => {
+    fixture.config = { features: { skillBurger: true, threadTabs: false } };
+    const html = render("features");
+    expect(html).not.toContain("Skill Burger");
+    expect(featureSwitches()).toEqual({ threadTabs: false });
+  });
+
   it("saves Skill Burger off in the place's config.json", async () => {
     const { api } = await import("@/state/store");
-    fixture.config = { features: { skillBurger: true, threadTabs: false } };
+    fixture.config = { features: { cloudMenu: true, skillBurger: true, threadTabs: false } };
     render("features");
     fixture.switches.find((props) => (props as { "data-feature-switch"?: string })["data-feature-switch"] === "skillBurger")!.onClick!({} as never);
     expect(api).toHaveBeenCalledWith("/api/config", { method: "PATCH", body: JSON.stringify({ features: { skillBurger: false } }) });
@@ -305,21 +323,21 @@ describe("Settings → Features", () => {
 
   it("shows Suggested replies on by default, says it uses a little of the plan, and saves it off", async () => {
     const { api } = await import("@/state/store");
-    fixture.config = { features: { skillBurger: true, threadTabs: false, suggestedReplies: true } };
+    fixture.config = { features: { cloudMenu: true, skillBurger: true, threadTabs: false, suggestedReplies: true } };
     const html = render("features");
     expect(html).toContain("Suggested replies");
     expect(html).toContain("uses a little of your plan or API credit");
     expect(featureSwitches()).toEqual({ skillBurger: true, threadTabs: false, suggestedReplies: true });
     fixture.switches.find((props) => (props as { "data-feature-switch"?: string })["data-feature-switch"] === "suggestedReplies")!.onClick!({} as never);
     expect(api).toHaveBeenCalledWith("/api/config", { method: "PATCH", body: JSON.stringify({ features: { suggestedReplies: false } }) });
-    fixture.config = { features: { skillBurger: true, threadTabs: false, suggestedReplies: false } };
+    fixture.config = { features: { cloudMenu: true, skillBurger: true, threadTabs: false, suggestedReplies: false } };
     render("features");
     expect(featureSwitches()).toEqual({ skillBurger: true, threadTabs: false, suggestedReplies: false });
   });
 
   it("shows the Skills library switch in Advanced only, off until turned on, and saves it on", async () => {
     const { api } = await import("@/state/store");
-    fixture.config = { features: { skillBurger: true, threadTabs: false, skillsLibrary: false } };
+    fixture.config = { features: { cloudMenu: true, skillBurger: true, threadTabs: false, skillsLibrary: false } };
     expect(render("features")).not.toContain("Skills library");
     fixture.advanced = true;
     const html = render("features");
@@ -328,11 +346,11 @@ describe("Settings → Features", () => {
     expect(featureSwitches()).toEqual({ skillBurger: true, threadTabs: false, skillsLibrary: false });
     fixture.switches.find((props) => (props as { "data-feature-switch"?: string })["data-feature-switch"] === "skillsLibrary")!.onClick!({} as never);
     expect(api).toHaveBeenCalledWith("/api/config", { method: "PATCH", body: JSON.stringify({ features: { skillsLibrary: true } }) });
-    fixture.config = { features: { skillBurger: true, threadTabs: false, skillsLibrary: true }, rooms: { turnTimeoutMinutes: 5 } };
+    fixture.config = { features: { cloudMenu: true, skillBurger: true, threadTabs: false, skillsLibrary: true }, rooms: { turnTimeoutMinutes: 5 } };
     render("features");
     expect(featureSwitches()).toEqual({ skillBurger: true, threadTabs: false, skillsLibrary: true });
     expect(render("bots"), "the switch reveals the Skills section it gates").toContain('data-settings-block="skills"');
-    fixture.config = { features: { skillBurger: true, threadTabs: false, skillsLibrary: false }, rooms: { turnTimeoutMinutes: 5 } };
+    fixture.config = { features: { cloudMenu: true, skillBurger: true, threadTabs: false, skillsLibrary: false }, rooms: { turnTimeoutMinutes: 5 } };
     expect(render("bots")).not.toContain('data-settings-block="skills"');
   });
 
@@ -346,7 +364,7 @@ describe("Settings → Features", () => {
   });
 
   it("shows no Board switch on a Team Cloud, even from an older server that still reports one", () => {
-    fixture.config = { cloudHome: true, team: { name: "Acme" }, features: { skillBurger: true, threadTabs: false, teamBoard: false } };
+    fixture.config = { cloudHome: true, team: { name: "Acme" }, features: { cloudMenu: true, skillBurger: true, threadTabs: false, teamBoard: false } };
     expect(render("features")).not.toContain("Board");
     expect(featureSwitches()).toEqual({ skillBurger: true, threadTabs: false });
   });
@@ -355,7 +373,7 @@ describe("Settings → Features", () => {
     fixture.config = {};
     render("features");
     expect(featureSwitches()).toEqual({});
-    fixture.config = { cloudHome: true, team: { name: "Acme" }, features: { skillBurger: true, threadTabs: false } };
+    fixture.config = { cloudHome: true, team: { name: "Acme" }, features: { cloudMenu: true, skillBurger: true, threadTabs: false } };
     fixture.admin = false;
     expect(navPages(render("overview"))).not.toContain("features");
   });

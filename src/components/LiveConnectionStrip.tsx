@@ -8,6 +8,10 @@ import { noteRefusedRequest } from "@/lib/session-ended";
 
 export const RECONNECTING_AFTER_MS = 4_000;
 export const CONNECTION_HELP_AFTER_MS = 20_000;
+/** A browser can go offline before this page listens, or (Chrome DevTools' network emulation) without an event. */
+export const ONLINE_RECHECK_MS = 1_000;
+
+const deviceOnline = () => typeof navigator === "undefined" || navigator.onLine !== false;
 
 /** The live stream is down: replies and other people's messages wait until it is back. A blip shorter than a few
  * seconds says nothing; a Cloud asleep has its own strip. While the window says an operation of ours has this Cloud down (an
@@ -15,18 +19,26 @@ export const CONNECTION_HELP_AFTER_MS = 20_000;
 export function LiveConnectionStrip({ connected, hydrated }: { connected: boolean; hydrated: boolean }) {
   const [late, setLate] = useState(false);
   const [help, setHelp] = useState(false);
-  const [online, setOnline] = useState(() => typeof navigator === "undefined" || navigator.onLine !== false);
+  const [online, setOnline] = useState(deviceOnline);
   const [asleep, setAsleep] = useState(cloudAsleep);
   useEffect(() => onCloudPower(setAsleep), []);
   useEffect(() => {
-    const on = () => setOnline(true), off = () => setOnline(false);
+    const on = () => setOnline(true), off = () => setOnline(false), reread = () => setOnline(deviceOnline());
+    reread();
     window.addEventListener("online", on);
     window.addEventListener("offline", off);
+    window.addEventListener("pageshow", reread);
     return () => {
       window.removeEventListener("online", on);
       window.removeEventListener("offline", off);
+      window.removeEventListener("pageshow", reread);
     };
   }, []);
+  useEffect(() => {
+    if (connected) return;
+    const timer = setInterval(() => { if (!deviceOnline()) setOnline(false); }, ONLINE_RECHECK_MS);
+    return () => clearInterval(timer);
+  }, [connected]);
   useEffect(() => {
     setLate(false);
     setHelp(false);

@@ -153,3 +153,22 @@ export function closeTrayUnlessShown(state: AppState, id: string, threadId: stri
 export function withRememberedTrayPin<T extends NotificationTray>(state: T): T {
   return notificationTrayPinned() ? { ...state, notificationsPinned: true } : state;
 }
+
+/** The first view after launch: the thread this browser last had open while its bot or room still has it, else where the
+ * bot opens. */
+export function openOnLaunch(
+  dispatch: (action: Action) => void,
+  state: NotificationRoutingState & Pick<AppState, "selectedId">,
+  threadsShown: boolean,
+  remembered: { id: string; threadId?: string } | null,
+) {
+  const thread = remembered?.id === state.selectedId ? remembered.threadId : undefined;
+  const bot = state.bots.find((candidate) => candidate.id === state.selectedId);
+  const room = bot ? undefined : state.groups.find((candidate) => candidate.id === state.selectedId);
+  const resumed = thread && (bot ?? room)?.tasks?.some((task) => task.threadId === thread) ? thread : undefined;
+  if (bot && resumed) {
+    if (resumed !== bot.threadId) openBotThread(dispatch, bot, resumed, threadsShown);
+  } else if (bot) {
+    if (botOpensTo(bot, threadsShown) !== bot.threadId) openBot(dispatch, bot, threadsShown);
+  } else if (room && resumed && resumed !== room.threadId) dispatch({ type: "switchGroupTask", groupId: room.id, threadId: resumed });
+}

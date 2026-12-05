@@ -10649,6 +10649,8 @@
   "activity.tool.team.listWaits": "Listar esperas",
   "activity.tool.team.waitUntil": "Esperar até",
   "activity.tool.team.checkBack": "Verificar depois",
+  "activity.tool.team.todo": "Tarefas",
+  "activity.tool.team.webSearch": "Pesquisa na web",
   "serverError.request.bodyTimeout": "O pedido demorou demais. Confira a conexão e tente novamente.",
   "serverError.browser.restartingUnresponsive": "O navegador parou de responder e está sendo reiniciado. A visualização ao vivo se reconecta sozinha.",
   "serverError.browser.signedInSitesMyChrome": "Este perfil usa o seu próprio Chrome. Entre e saia dos sites por lá.",
@@ -13322,5 +13324,8 @@
   "alerts.rules.summary.source": "de {source}",
   "alerts.rules.summary.severity": "{severity} ou mais grave",
   "alerts.rules.summary.text": "menciona “{text}”",
-  "alerts.rules.summary.tag": "com a tag {tag}"
+  "alerts.rules.summary.tag": "com a tag {tag}",
+  "about.licenses": "Licenças",
+  "about.licensesBody": "{product} é licenciado sob a Apache License, Version 2.0. É baseado em {upstream}, Copyright 2026 Milind Soni e colaboradores do {upstream}, também sob a Apache License, Version 2.0. O arquivo NOTICE lista o código de terceiros que ele adapta e suas licenças.",
+  "about.notice": "NOTICE"
 }

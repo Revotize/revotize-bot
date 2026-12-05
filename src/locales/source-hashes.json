@@ -47557,7 +47557,12 @@
       "settings.vault.connect.secrets.paste": "470d6705152a9f9d272df0e14fce95314aeaddfa986f3fea1dd8ac54cb36131e",
       "settings.vault.connect.onePassword.keptHere": "303da84984675e878dcc6797961ecb7c75b96f194f1fce11198bc629af2e664e",
       "settings.vault.connect.bitwarden.keptHere": "fbc3270e486b08dd67c09ee08f1cf724bc5877a357ed74896fb828ff2823ed44",
-      "settings.vault.connect.secrets.keptHere": "7853d9f5a75372d12084bb1d2319cd5a23843c385c4c84c17813df86a9ad42ee"
+      "settings.vault.connect.secrets.keptHere": "7853d9f5a75372d12084bb1d2319cd5a23843c385c4c84c17813df86a9ad42ee",
+      "activity.tool.team.todo": "4ff402d768211082ae1a70ae586a4c7a907c57d66467279a71283219968c04bc",
+      "activity.tool.team.webSearch": "7711faa74a10416c7a2bccf9a9ce8442808f2d7ff9609be154625f8566bc732e",
+      "about.licenses": "6d5d9004797377e10c60545a23392bfe0330ebfbd037972d50f21d6bc588aad4",
+      "about.licensesBody": "7f633e0e04f3ff60883720396059d9a9b5b332f6339b4a55387635773f73faae",
+      "about.notice": "dfb14fbb9e7d095209ec4cfd621069437bf9c442ff9de9d4ce889781bd0fefcf"
     },
     "zh": {
       "chat.draftBlock.title": "ebf12ef47cf575b3ba9a3cc019c5310146fdac88f6d1be6618d6e91158c2f174",

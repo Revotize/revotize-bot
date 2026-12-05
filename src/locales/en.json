@@ -10782,6 +10782,8 @@
   "activity.tool.team.listWaits": "List waits",
   "activity.tool.team.waitUntil": "Wait until",
   "activity.tool.team.checkBack": "Check back",
+  "activity.tool.team.todo": "Todo",
+  "activity.tool.team.webSearch": "Web search",
   "serverError.request.bodyTimeout": "The request took too long. Check the connection and try again.",
   "serverError.browser.restartingUnresponsive": "The browser stopped responding, so it is being restarted. The live view reconnects by itself.",
   "serverError.browser.signedInSitesMyChrome": "This profile uses your own Chrome. Sign in and out of sites there.",

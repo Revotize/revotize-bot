@@ -1504,7 +1504,8 @@
               "file_changed",
               "process_running",
               "process_gone",
-              "bot_idle"
+              "bot_idle",
+              "json_value"
             ]
           },
           "url": {
@@ -1514,6 +1515,21 @@
             "type": "string"
           },
           "path": {
+            "type": "string"
+          },
+          "op": {
+            "type": "string",
+            "enum": [
+              "gt",
+              "gte",
+              "lt",
+              "lte",
+              "eq",
+              "ne",
+              "changed"
+            ]
+          },
+          "value": {
             "type": "string"
           },
           "process": {
@@ -1577,6 +1593,41 @@
             "type": "string"
           }
         }
+      }
+    },
+    {
+      "name": "todo",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "list",
+              "add",
+              "update",
+              "remove",
+              "clear_done"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "due": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "done": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "action"
+        ]
       }
     },
     {

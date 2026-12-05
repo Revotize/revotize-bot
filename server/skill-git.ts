@@ -110,6 +110,7 @@ function runGit(args: string[], cwd: string, signal: AbortSignal, watch?: () => 
     const child = spawn("git", args, {
       cwd,
       stdio: ["ignore", "pipe", "pipe"],
+      windowsHide: true,
       env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_ASKPASS: "", SSH_ASKPASS: "", GIT_LFS_SKIP_SMUDGE: "1", GIT_LITERAL_PATHSPECS: "1", GIT_CONFIG_NOSYSTEM: "1", LC_ALL: "C" },
     });
     const out: Buffer[] = [];

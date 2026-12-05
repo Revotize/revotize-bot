@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 
+import { PRODUCT_NAME } from "../../shared/product-name.ts";
 import { isCountedSkip } from "../../shared/routines.ts";
 import type { NeedsYouItem } from "../../shared/today.ts";
 import type { WidgetText } from "../../shared/widget-text.ts";
@@ -142,7 +143,7 @@ export interface PresenceAnswer {
 
 export const WATCH_FAILURE = {
   "brief.row.watchUnreadable": "The watch's answer could not be read, so nothing was posted. Its emails and meetings wait for the next check.",
-  "brief.row.watchRestarted": "OpenMausBot restarted before this run's answer was read; its emails and meetings wait for the next check.",
+  "brief.row.watchRestarted": `${PRODUCT_NAME} restarted before this run's answer was read; its emails and meetings wait for the next check.`,
 } as const;
 const watchFailureWords = (note: string): { note?: WidgetText } => {
   const key = (Object.keys(WATCH_FAILURE) as Array<keyof typeof WATCH_FAILURE>)

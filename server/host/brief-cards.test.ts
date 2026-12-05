@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 import englishCatalog from "../../src/locales/en.json" with { type: "json" };
 import type { WidgetText, WidgetTextParam } from "../../shared/widget-text.ts";
 import { parseWidgetInput, widgetActions } from "../../shared/widget.ts";
+import { PRODUCT_NAME } from "../../shared/product-name.ts";
+import { formatServerText } from "../../shared/server-text.ts";
 import { WATCH_FAILURE } from "./brief.ts";
 import { briefCard, DISMISS_ACTION, DRAFT_ACTION, prepCard, reminderCard, type BriefFacts } from "./brief-cards.ts";
 
@@ -120,6 +122,6 @@ describe("the brief's cards", () => {
   });
 
   it("word a watch's failure as the catalog does", () => {
-    for (const [key, words] of Object.entries(WATCH_FAILURE)) expect(english[key]).toBe(words);
+    for (const [key, words] of Object.entries(WATCH_FAILURE)) expect(formatServerText(english[key]!, { app: PRODUCT_NAME })).toBe(words);
   });
 });

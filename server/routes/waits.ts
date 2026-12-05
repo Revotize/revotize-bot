@@ -5,6 +5,7 @@ import { isAbsolute } from "node:path";
 import { WAIT_HOURS, WAIT_KINDS, type WaitKind } from "../../shared/waits.ts";
 import type { Surface } from "../../shared/wire.ts";
 import type { json as sendJson } from "../harness/http.ts";
+import { JSON_OPS, parseJsonPath, type JsonOp } from "../wait-json-probe.ts";
 import { expandHome } from "../wait-probes.ts";
 import { WAIT_WAKE_MS, waitList, type NewWaitCondition, type WaitManager, type WaitSetBy } from "../waits.ts";
 import { PASS } from "./table.ts";
@@ -29,13 +30,14 @@ export const WAIT_MESSAGES = {
 } as const;
 
 export interface WaitRequest {
-  label: string; kind: WaitKind; url?: string; text?: string; path?: string; process?: string; bot?: string; followUp?: string; hours: number;
+  label: string; kind: WaitKind; url?: string; text?: string; path?: string; op?: JsonOp; value?: number | string; process?: string; bot?: string; followUp?: string; hours: number;
 }
 
 const FIELD_KINDS = {
-  url: ["url_contains", "url_missing"],
+  url: ["url_contains", "url_missing", "json_value"],
   text: ["url_contains", "url_missing"],
-  path: ["file_exists", "file_missing", "file_changed"],
+  path: ["file_exists", "file_missing", "file_changed", "json_value"],
+  op: ["json_value"],
   process: ["process_running", "process_gone"],
   bot: ["bot_idle"],
 } as const satisfies Record<string, readonly WaitKind[]>;
@@ -88,11 +90,18 @@ export function parseWaitRequest(body: unknown, home: string): { ok: true; reque
     if (!parsed || (parsed.protocol !== "http:" && parsed.protocol !== "https:")) return fail("url must be an http or https address.");
     if (parsed.username || parsed.password) return fail("Put no sign-in details in the address.");
     request.url = parsed.href;
+  }
+  if (needed.includes("text")) {
     const text = size("text", 500);
     if (text === null) return lengthError("text", 500);
     request.text = text;
   }
-  if (needed.includes("path")) {
+  if (kind !== "json_value" && !absent(body.value)) return fail("value applies only to json_value.");
+  if (kind === "json_value") {
+    const json = parseJsonValueFields(body);
+    if (!json.ok) return json;
+    Object.assign(request, json.fields);
+  } else if (needed.includes("path")) {
     const raw = body.path;
     if (typeof raw === "string" && isNetworkPath(raw)) return fail("path must be on this computer: a network path (\\\\server\\share or //server/share) is never checked.");
     const path = typeof raw === "string" && raw.length >= 1 && raw.length <= 1024 ? expandHome(raw, home) : "";
@@ -120,6 +129,19 @@ export function parseWaitRequest(body: unknown, home: string): { ok: true; reque
     request.hours = hours;
   }
   return { ok: true, request };
+}
+
+function parseJsonValueFields(body: Record<string, unknown>): { ok: true; fields: Pick<WaitRequest, "path" | "op" | "value"> } | { ok: false; error: string } {
+  const fail = (error: string) => ({ ok: false, error }) as const;
+  const path = typeof body.path === "string" ? body.path.trim() : "";
+  if (!path || !parseJsonPath(path)) return fail("path for json_value is a JSON path like data.0.spend or data[0].spend.");
+  const op = JSON_OPS.find((candidate) => candidate === body.op);
+  if (!op) return fail(`op is one of: ${JSON_OPS.join(", ")}.`);
+  if (op === "changed") return absent(body.value) ? { ok: true, fields: { path, op } } : fail("value does not apply to changed.");
+  const value = body.value;
+  const fits = (typeof value === "number" && Number.isFinite(value)) || (typeof value === "string" && value.length >= 1 && value.length <= 500);
+  if (!fits) return fail(`${op} needs value: a number, or text up to 500 characters.`);
+  return { ok: true, fields: { path, op, value: value as number | string } };
 }
 
 export function waitSourceRefusal(turn: {
@@ -239,6 +261,8 @@ export function createWaitRoutes(deps: { waits: Pick<WaitManager, "create" | "li
       condition = { kind: "bot_idle", botId: peer.id, botName: peer.name };
     } else if (request.kind === "url_contains" || request.kind === "url_missing") {
       condition = { kind: request.kind, url: request.url!, text: request.text! };
+    } else if (request.kind === "json_value") {
+      condition = { kind: "json_value", url: request.url!, path: request.path!, op: request.op!, ...(request.value !== undefined ? { value: request.value } : {}) };
     } else if (request.kind === "process_running" || request.kind === "process_gone") {
       condition = { kind: request.kind, process: request.process! };
     } else {

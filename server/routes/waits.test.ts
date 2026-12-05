@@ -115,11 +115,18 @@ describe("the waits route", () => {
     [{ label: "l", kind: "url_missing", url: "https://u:p@x.test/", text: "x" }, "Put no sign-in details in the address."],
     [{ label: "l", kind: "url_contains", url: "https://x.test/", text: "" }, "text must be 1 to 500 characters."],
     [{ label: "l", kind: "url_missing", url: "https://x.test/", text: "   " }, "text must be 1 to 500 characters."],
+    [{ label: "l", kind: "json_value", url: "https://x.test/", path: "a" }, "json_value needs url and path and op."],
+    [{ label: "l", kind: "json_value", url: "https://x.test/", path: "a..b", op: "gt", value: 1 }, "path for json_value is a JSON path like data.0.spend or data[0].spend."],
+    [{ label: "l", kind: "json_value", url: "https://x.test/", path: "a", op: "over", value: 1 }, "op is one of: gt, gte, lt, lte, eq, ne, changed."],
+    [{ label: "l", kind: "json_value", url: "https://x.test/", path: "a", op: "gt" }, "gt needs value: a number, or text up to 500 characters."],
+    [{ label: "l", kind: "json_value", url: "https://x.test/", path: "a", op: "changed", value: 1 }, "value does not apply to changed."],
+    [{ label: "l", kind: "json_value", url: "https://x.test/", path: "a", op: "gt", value: 1, text: "x" }, "text applies only to url_contains and url_missing."],
+    [{ label: "l", kind: "url_contains", url: "https://x.test/", text: "x", value: 1 }, "value applies only to json_value."],
     [{ label: "l", kind: "file_exists", path: "build/out.txt" }, "path must be a full path or start with ~."],
     [{ label: "l", kind: "file_exists", path: "/r", hours: 169 }, "hours is a whole number from 1 to 168."],
     [{ label: "l", kind: "file_exists", path: "/r", hours: 0 }, "hours is a whole number from 1 to 168."],
     [{ label: "l", kind: "file_exists", path: "/r", follow_up: "   " }, "follow_up must be 1 to 2000 characters."],
-    [{ label: "l", kind: "bot_idle", bot: "x", path: "/r" }, "path applies only to file_exists, file_missing and file_changed."],
+    [{ label: "l", kind: "bot_idle", bot: "x", path: "/r" }, "path applies only to file_exists, file_missing, file_changed and json_value."],
   ])("refuses %j", async (body, error) => {
     waits.create.mockClear();
     expect(await call("POST", "/api/internal/waits", body)).toMatchObject({ status: 400, payload: { error } });
@@ -186,6 +193,8 @@ describe("the waits route", () => {
     waits.create.mockClear();
     await call("POST", "/api/internal/waits", { label: "l", kind: "url_contains", url: "https://X.test", text: "ok" });
     expect(waits.create).toHaveBeenCalledWith(expect.objectContaining({ condition: { kind: "url_contains", url: "https://x.test/", text: "ok" } }));
+    await call("POST", "/api/internal/waits", { label: "l", kind: "json_value", url: "https://X.test/api", path: " data[0].cpa ", op: "gte", value: "12.5" });
+    expect(waits.create).toHaveBeenCalledWith(expect.objectContaining({ condition: { kind: "json_value", url: "https://x.test/api", path: "data[0].cpa", op: "gte", value: "12.5" } }));
     expect(await call("POST", "/api/internal/waits", { ...FILE_WAIT, label: "a\nb" })).toMatchObject({ status: 400, payload: { error: "label must be a single line of plain text." } });
   });
   it("lets only a person's own one-to-one turn make a wait", () => {

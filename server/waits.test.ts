@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createWaitRoutes, WAIT_MESSAGES } from "./routes/waits.ts";
 import type { FileStamp, PageResult, ProcessEntry } from "./wait-probes.ts";
+import type { JsonResult } from "./wait-json-probe.ts";
 import { CLOUD_IDLE_AWAKE_MS, createCloudPower } from "./cloud-power.ts";
 import { describeCondition, WAIT_WAKE_MS, WaitManager, waitList, type NewWaitCondition, type WaitManagerOptions, type WaitNotice, type WaitRecord } from "./waits.ts";
 
@@ -25,6 +26,7 @@ function harness(options: Partial<WaitManagerOptions> = {}) {
     file,
     stamp: null as FileStamp | null,
     page: { ok: true, text: "" } as PageResult,
+    json: { ok: true, found: true, value: 0 } as JsonResult,
     processes: [] as ProcessEntry[],
     stampCalls: 0,
     pageCalls: 0,
@@ -75,6 +77,7 @@ function harness(options: Partial<WaitManagerOptions> = {}) {
           } finally { h.pageInFlight--; }
         },
         async processes() { h.processCalls++; return h.processes; },
+        async json() { h.pageCalls++; return h.json; },
       },
       sourceAlive: () => h.alive,
       botBusy: (id) => h.busy.get(id),
@@ -404,6 +407,34 @@ describe("WaitManager", () => {
     expect([h.posts, h.reload().list("bot-1")[0]?.condition]).toEqual([[], expect.objectContaining({ sawText: true })]);
     h.page = { ok: true, text: "Shoes: In stock" }; h.advance(60_000); await h.manager.tick();
     expect(h.posts).toEqual([{ status: "fired", text: "the shoes: done. https://shop.test/ no longer says “Sold out”." }]);
+  });
+
+  it("fires json_value once the number crosses, checking every minute and backing off on errors", async () => {
+    const h = harness();
+    h.json = { ok: true, found: true, value: 40 };
+    const condition = { kind: "json_value", url: "https://api.test/", path: "data.0.cpa", op: "gt", value: 50 } as const;
+    const { wait } = await h.create(condition, { label: "CPA" }) as { wait: WaitRecord };
+    expect(wait.nextCheckAt - T0).toBe(60_000);
+    h.json = { ok: false, refused: false, error: "The address did not answer with JSON." };
+    h.advance(60_000); await h.manager.tick();
+    expect(h.waitOf(wait.id).nextCheckAt - h.now()).toBe(120_000);
+    h.json = { ok: true, found: true, value: "51.5" }; h.advance(120_000); await h.manager.tick();
+    expect(h.posts).toEqual([{ status: "fired", text: 'CPA: done. data.0.cpa at https://api.test/ is now "51.5".' }]);
+    h.json = { ok: true, found: true, value: 60 };
+    expect(await h.create(condition)).toMatchObject({ state: "already" });
+  });
+
+  it("fires json_value changed against the value it last saw, kept across a restart", async () => {
+    const h = harness();
+    h.json = { ok: true, found: false, value: undefined };
+    const created = await h.create({ kind: "json_value", url: "https://api.test/", path: "status", op: "changed" }, { label: "the status" });
+    expect(created).toMatchObject({ state: "created", wait: { condition: { last: null } }, note: expect.stringContaining("nothing at status") });
+    h.json = { ok: true, found: true, value: "queued" }; h.advance(60_000); await h.manager.tick();
+    expect([h.posts, h.reload().list("bot-1")[0]?.condition]).toEqual([[], expect.objectContaining({ last: '"queued"' })]);
+    h.advance(60_000); await h.manager.tick();
+    expect(h.posts).toEqual([]);
+    h.json = { ok: true, found: true, value: "done" }; h.advance(60_000); await h.manager.tick();
+    expect(h.posts).toEqual([{ status: "fired", text: 'the status: done. status at https://api.test/ is now "done".' }]);
   });
 
   it("counts text the page shows when a url_missing wait is made as seen, with no note", async () => {

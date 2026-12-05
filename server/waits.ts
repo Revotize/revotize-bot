@@ -21,6 +21,7 @@ import {
   type PageResult,
   type ProcessEntry,
 } from "./wait-probes.ts";
+import { compareJsonValue, fetchJsonValue, JSON_OPS, opWords, type JsonOp, type JsonResult } from "./wait-json-probe.ts";
 
 export const WAIT_LIMITS = { perBot: 10, total: 50, perAssignment: 1 } as const;
 export const WAIT_TICK_MS = 5_000, URL_CHECK_MS = 60_000, URL_BACKOFF_MAX_MS = 15 * 60_000;
@@ -35,7 +36,10 @@ export type NewWaitCondition =
   | { kind: "url_contains" | "url_missing"; url: string; text: string }
   | { kind: "file_exists" | "file_missing" | "file_changed"; path: string }
   | { kind: "process_running" | "process_gone"; process: string }
-  | { kind: "bot_idle"; botId: string; botName: string };
+  | { kind: "bot_idle"; botId: string; botName: string }
+  | JsonValueCondition;
+/** `value` is absent only for `changed`. */
+export type JsonValueCondition = { kind: "json_value"; url: string; path: string; op: JsonOp; value?: number | string };
 export type WaitCondition =
   | { kind: "url_contains"; url: string; text: string }
   /** `sawText`: a check found the text, so its going counts (a page its scripts draw reads bare from the start). */
@@ -43,7 +47,9 @@ export type WaitCondition =
   | { kind: "file_exists" | "file_missing"; path: string }
   | { kind: "file_changed"; path: string; before: FileStamp | null }
   | { kind: "process_running" | "process_gone"; process: string }
-  | { kind: "bot_idle"; botId: string; botName: string; sawBusy: boolean };
+  | { kind: "bot_idle"; botId: string; botName: string; sawBusy: boolean }
+  /** `last`: the JSON text of the value the latest check read, the baseline `changed` compares against. */
+  | (JsonValueCondition & { last: string | null });
 /** Whose turn set a wait: "owner" where only the Cloud's owner had spoken, "person" any other person's own request. */
 export type WaitSetBy = "owner" | "person";
 export interface WaitNotice { status: "fired" | "expired" | "stopped"; text: string }
@@ -71,7 +77,7 @@ export type CreateWaitResult =
   | { state: "created"; wait: WaitRecord; note?: string }
   | { state: "already"; text: string }
   | { state: "refused"; status: 400 | 403 | 409; error: string };
-export interface WaitProbes { page(url: string): Promise<PageResult>; stamp(path: string): Promise<FileStamp | null>; processes(): Promise<ProcessEntry[]> }
+export interface WaitProbes { page(url: string): Promise<PageResult>; json(url: string, path: string): Promise<JsonResult>; stamp(path: string): Promise<FileStamp | null>; processes(): Promise<ProcessEntry[]> }
 export interface WaitManagerOptions {
   file?: string; now?: () => number; probes?: Partial<WaitProbes>;
   sourceAlive(botId: string, threadId: string): boolean;
@@ -94,6 +100,10 @@ const conditionSchema = z.union([
   z.object({ kind: z.literal("file_changed"), path: z.string(), before: stampSchema.nullable() }),
   z.object({ kind: z.enum(["process_running", "process_gone"]), process: z.string() }),
   z.object({ kind: z.literal("bot_idle"), botId: z.string(), botName: z.string(), sawBusy: z.boolean() }),
+  z.object({
+    kind: z.literal("json_value"), url: z.string(), path: z.string(), op: z.enum(JSON_OPS),
+    value: z.union([z.number(), z.string()]).optional(), last: z.string().nullable(),
+  }),
 ]);
 const recordSchema = z.object({
   id: z.string(),
@@ -125,6 +135,9 @@ export function describeCondition(condition: NewWaitCondition | WaitCondition): 
     case "process_running": return `${condition.process} is running`;
     case "process_gone": return `${condition.process} has stopped`;
     case "bot_idle": return `${condition.botName} finishes its work`;
+    case "json_value": return condition.op === "changed"
+      ? `${condition.path} at ${condition.url} changes`
+      : `${condition.path} at ${condition.url} ${opWords(condition.op)} ${JSON.stringify(condition.value)}`;
   }
 }
 
@@ -138,6 +151,7 @@ function firedDetail(condition: WaitCondition): string {
     case "process_running": return `${condition.process} is running.`;
     case "process_gone": return `${condition.process} stopped.`;
     case "bot_idle": return `${condition.botName} finished.`;
+    case "json_value": return `${condition.path} at ${condition.url} is now ${condition.last}.`;
   }
 }
 
@@ -149,10 +163,11 @@ export function waitList(waits: readonly WaitRecord[]): string {
     .join("\n");
 }
 
-const isPage = (condition: NewWaitCondition | WaitCondition) => condition.kind === "url_contains" || condition.kind === "url_missing";
+const fetchesUrl = (kind: WaitKind) => kind === "url_contains" || kind === "url_missing" || kind === "json_value";
+const isPage = (condition: NewWaitCondition | WaitCondition) => fetchesUrl(condition.kind);
 
 function interval(kind: WaitKind, errors: number): number {
-  if (kind !== "url_contains" && kind !== "url_missing") return WAIT_TICK_MS;
+  if (!fetchesUrl(kind)) return WAIT_TICK_MS;
   return Math.min(URL_CHECK_MS * 2 ** errors, URL_BACKOFF_MAX_MS);
 }
 
@@ -160,7 +175,7 @@ function cloneWait(wait: WaitRecord): WaitRecord {
   return structuredClone(wait);
 }
 
-type Verdict = { met: boolean; gone?: boolean; unlisted?: boolean; page?: { ok: true } | { ok: false; refused: boolean; error: string } };
+type Verdict = { met: boolean; gone?: boolean; unlisted?: boolean; missing?: boolean; page?: { ok: true } | { ok: false; refused: boolean; error: string } };
 
 export class WaitManager {
   private readonly file: string;
@@ -181,6 +196,7 @@ export class WaitManager {
     this.now = options.now ?? Date.now;
     this.probes = {
       page: (url) => fetchPageText(url),
+      json: (url, path) => fetchJsonValue(url, path),
       stamp: (path) => fileStamp(expandHome(path, homedir())),
       processes: () => listProcesses(),
       ...options.probes,
@@ -256,7 +272,9 @@ export class WaitManager {
       ? `The page could not be read just now (${verdict.page.error}); checks go on every minute and slow down while it keeps failing.`
       : condition.kind === "url_missing" && !condition.sawText
         ? `The page does not say “${condition.text}” now, as a plain check reads it (without running its scripts), so this fires only once it says it and then stops. It may be gone already, or shown only by the page's scripts: tell the person.`
-        : undefined;
+        : verdict.missing && condition.kind === "json_value"
+          ? `The answer has nothing at ${condition.path} now; checks go on, and this fires only once it is there and holds.`
+          : undefined;
     return { state: "created", wait: cloneWait(wait), ...(note ? { note } : {}) };
   }
 
@@ -288,6 +306,7 @@ export class WaitManager {
       case "bot_idle": return { ...condition, sawBusy: false };
       case "url_contains": return { kind: "url_contains", url: condition.url, text: condition.text };
       case "url_missing": return { kind: "url_missing", url: condition.url, text: condition.text, sawText: false };
+      case "json_value": return { ...condition, last: null };
       default: return { ...condition };
     }
   }
@@ -441,9 +460,9 @@ export class WaitManager {
     return { status: "expired", text: `Stopped waiting for ${wait.label} after ${n} hour${n === 1 ? "" : "s"}.` };
   }
 
-  private runPage(url: string): Promise<PageResult> {
+  private runPage<T>(read: () => Promise<T>): Promise<T> {
     this.pagesQueued++;
-    const run = this.pageTail.then(() => this.probes.page(url));
+    const run = this.pageTail.then(read);
     this.pageTail = run.then(() => undefined, () => undefined).then(() => { this.pagesQueued--; });
     return run;
   }
@@ -452,12 +471,23 @@ export class WaitManager {
     switch (condition.kind) {
       case "url_contains":
       case "url_missing": {
-        const page = await this.runPage(condition.url);
+        const page = await this.runPage(() => this.probes.page(condition.url));
         if (!page.ok) return { met: false, page };
         const says = pageSays(page.text, condition.text);
         if (condition.kind === "url_contains") return { met: says, page: { ok: true } };
         if (says) condition.sawText = true;
         return { met: condition.sawText && !says, page: { ok: true } };
+      }
+      case "json_value": {
+        const read = await this.runPage(() => this.probes.json(condition.url, condition.path));
+        if (!read.ok) return { met: false, page: read };
+        if (!read.found) return { met: false, missing: true, page: { ok: true } };
+        const before = condition.last;
+        condition.last = JSON.stringify(read.value) ?? "null";
+        const met = condition.op === "changed"
+          ? before !== null && before !== condition.last
+          : condition.value !== undefined && compareJsonValue(read.value, condition.op, condition.value);
+        return { met, page: { ok: true } };
       }
       case "file_exists": return { met: (await this.probes.stamp(condition.path)) !== null };
       case "file_missing": return { met: (await this.probes.stamp(condition.path)) === null };

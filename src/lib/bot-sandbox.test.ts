@@ -44,6 +44,19 @@ describe("the bots' sandbox row", () => {
     expect(botSandboxLines({ state: "off", reason: "no-bwrap", required: false, checks: null }, "x.example.com").command).toBeUndefined();
   });
 
+  it("in a Docker container, points at our deployment's README instead of the upstream installer", () => {
+    const docker = botSandboxLines({ state: "off", reason: "userns-refused", required: false, checks: null, container: true }, "bot.example.com");
+    expect(docker.command).toBeUndefined();
+    expect(docker.note).toBe("This server runs in a container without user namespaces, so the sandbox is off. Chat-engine bots have no shell; see deploy/revotize/README.md to enable it on the host.");
+    const refusing = botSandboxLines({ state: "refusing", reason: "userns-refused", required: true, checks: null, container: true }, "bot.example.com");
+    expect(refusing).toMatchObject({ tone: "danger", note: docker.note });
+    expect(refusing.command).toBeUndefined();
+    const asked = botSandboxLines({ state: "off", reason: "switched-off", required: false, checks: null, container: true }, "bot.example.com");
+    expect(asked.command).toBeUndefined();
+    expect(asked.note).toBeUndefined();
+    expect(botSandboxLines({ state: "off", reason: "userns-refused", required: false, checks: null, container: true, podman: true }, "bot.example.com").note).toBeUndefined();
+  });
+
   it("says required and not running, with why, as a danger", () => {
     const refusing = botSandboxLines({ state: "refusing", reason: "userns-refused", required: true, checks: null }, "maus.example.com");
     expect(refusing.value).toBe("Required, not running");

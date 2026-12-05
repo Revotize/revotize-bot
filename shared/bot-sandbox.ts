@@ -25,6 +25,8 @@ export interface BotSandboxStatus {
   checks: { passed: number; total: number; failed: string[]; warned?: string[] } | null;
   /** The server runs under Podman: Settings names no Docker command there. */
   podman?: boolean;
+  /** The server runs in a Docker container (not Podman): the host's installer command does not apply there. */
+  container?: boolean;
 }
 
 /**

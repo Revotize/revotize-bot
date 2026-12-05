@@ -4,7 +4,7 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { delimiter, dirname, join } from "node:path";
+import { delimiter, dirname, isAbsolute, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs, type ParseArgsOptionsConfig } from "node:util";
 
@@ -175,6 +175,12 @@ export function verificationServerEnvironment(parentEnv: NodeJS.ProcessEnv, data
     // FAKE_CLAUDE_DUMP stays the launcher's: assertions read fixtureDumpPath.
     if ((key.startsWith("FAKE_CLAUDE_") || key.startsWith("FAKE_CODEX_TEXT_") || key.startsWith("FAKE_CODEX_COMMAND") || key.startsWith("FAKE_STREAM_") || key === "FAKE_ACP_HANG_ON") && key !== "FAKE_CLAUDE_DUMP" && value) childEnv[key] = value;
   }
+  // Feature switches a recipe may turn on: the skills library and the environment's OpenRouter image slot.
+  if (parentEnv.OMB_SKILLS_LIBRARY) childEnv.OMB_SKILLS_LIBRARY = parentEnv.OMB_SKILLS_LIBRARY;
+  for (const key of ["OMB_IMAGE_PROVIDER", "OMB_IMAGE_MODEL"]) if (parentEnv[key]) childEnv[key] = parentEnv[key];
+  // An explicit folder holding git, for a recipe that installs a skill from a git URL; the sealed PATH has only node.
+  const gitDir = parentEnv.OMB_VERIFY_GIT_DIR?.trim() ?? "";
+  if (isAbsolute(gitDir)) childEnv.OMB_EXTRA_PATH = gitDir;
   // Enables POST /api/testing/org-library; the route does not exist without it.
   if (parentEnv.OMB_TEST_ORG_LIBRARY_KEY) childEnv.OMB_TEST_ORG_LIBRARY_KEY = parentEnv.OMB_TEST_ORG_LIBRARY_KEY;
   // Enables POST /api/testing/internal-capability (a bot's own tool routes, such as publish_page); the route refuses without it.
@@ -253,6 +259,8 @@ export function verificationServerEnvironment(parentEnv: NodeJS.ProcessEnv, data
   if (parentEnv.OMB_TEST_MEMORY_GATE === "1") childEnv.OMB_TEST_MEMORY_GATE = "1";
   // Gemini's, OpenAI's and OpenRouter's image and clip addresses answered in the fixture (server/testing/fake-media-hooks.mjs).
   if (parentEnv.OMB_TEST_FAKE_MEDIA === "1") childEnv.OMB_TEST_FAKE_MEDIA = "1";
+  // With it, OpenRouter's chat completions are answered there too, as a web-plugin search with citations.
+  if (parentEnv.OMB_TEST_FAKE_MEDIA === "1" && parentEnv.OMB_TEST_FAKE_WEB_SEARCH === "1") childEnv.OMB_TEST_FAKE_WEB_SEARCH = "1";
   if (/^\d{1,6}$/.test(parentEnv.OMB_TEST_FAKE_MEDIA_DELAY_MS ?? "")) childEnv.OMB_TEST_FAKE_MEDIA_DELAY_MS = parentEnv.OMB_TEST_FAKE_MEDIA_DELAY_MS;
   // The first-reply rescue's delay in ms, so a check need not sit through 20 s of silence.
   if (/^\d{1,6}$/.test(parentEnv.OMB_FIRST_REPLY_NOTICE_MS ?? "")) childEnv.OMB_FIRST_REPLY_NOTICE_MS = parentEnv.OMB_FIRST_REPLY_NOTICE_MS;

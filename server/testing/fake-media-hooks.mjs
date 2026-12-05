@@ -63,6 +63,11 @@ async function answer(url, init) {
   if (url.hostname === 'openrouter.ai') {
     if (url.pathname === '/api/v1/videos/models') return new Response(catalog, { headers: { 'content-type': 'application/json' } });
     if (url.pathname === '/api/v1/key') return json({ data: { is_free_tier: false } });
+    if (method === 'POST' && url.pathname === '/api/v1/chat/completions') {
+      if (process.env.OMB_TEST_FAKE_WEB_SEARCH !== '1') return realFetch(url, init);
+      const cited = (n) => ({ type: 'url_citation', url_citation: { url: `https://example.com/result-${n}`, title: `Result ${n}`, content: `Snippet ${n}` } });
+      return json({ choices: [{ message: { content: 'Fixture answer.', annotations: [cited(1), cited(2), cited(1)] } }] });
+    }
     if (method === 'POST' && url.pathname === '/api/v1/videos') {
       jobs += 1;
       return json({ id: `job-${jobs}`, polling_url: `https://openrouter.ai/api/v1/videos/job-${jobs}`, status: 'pending' }, 202);

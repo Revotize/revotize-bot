@@ -82,7 +82,7 @@ it("someone with a plan sees that plan and the way to it, never an offer, and Cl
     [{ status: "reauth-required", message: "expired", lastPlan: { tier: "max", active: true } }, "Sign in again to use the Cloud on this computer. Your plan is not affected."],
   ] as const) {
     const html = await card(state as CloudAccountState);
-    expect(html).toContain(text); expect(html).toContain("MausBot Cloud settings");
+    expect(html).toContain(text); expect(html).toContain("Revotize Bot Cloud settings");
     expect(html).not.toContain("Start free trial"); expect(html).not.toContain("$15");
   }
   expect(bridge.offer).not.toHaveBeenCalled();

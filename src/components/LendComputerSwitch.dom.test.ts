@@ -46,7 +46,7 @@ it("Screen panel on your own server, not lent: what it means and one switch, whi
   view = own();
   await show(createElement(LendHere));
   expect(host.textContent).toContain("Let hetzner-1’s bots use this computer");
-  expect(line()).toBe("Its bots can then see and use the apps on your screen while MausBot is open here.");
+  expect(line()).toBe("Its bots can then see and use the apps on your screen while Revotize Bot is open here.");
   expect(toggle()?.getAttribute("aria-checked")).toBe("false");
   await click(toggle());
   expect(lendComputer.set).toHaveBeenCalledWith(null, true);
@@ -60,7 +60,7 @@ it("Screen panel on your own server, not lent: what it means and one switch, whi
 it("Screen panel on your own server, lent: on, connecting, paused, and macOS's permission with the button that asks for it", async () => {
   view = own({ on: true, connected: true });
   await show(createElement(LendHere));
-  expect(line()).toBe("On: hetzner-1’s bots can use the apps on your screen while MausBot is open here.");
+  expect(line()).toBe("On: hetzner-1’s bots can use the apps on your screen while Revotize Bot is open here.");
   expect(host.querySelector("[data-lend-allow]")).toBeNull();
   await act(async () => root!.unmount()); root = null;
 
@@ -91,7 +91,7 @@ it("Screen panel on a server it can't be lent to: the reason in one line, no swi
   await show(createElement(LendHere, { appNeeded: true }));
   expect(host.querySelector("[data-lend-reason]")?.textContent).toBe("Bots on Acme can’t use this computer: it’s a team’s server.");
 
-  expect(lendLine({ name: "My Cloud", lendable: false, why: "cloud" })).toBe("My Cloud uses this computer by its own Cloud rules, not this switch. Pause it from the MausBot icon’s menu.");
+  expect(lendLine({ name: "My Cloud", lendable: false, why: "cloud" })).toBe("My Cloud uses this computer by its own Cloud rules, not this switch. Pause it from the Revotize Bot icon’s menu.");
   expect(lendLine({ name: "box", lendable: false, why: "not-owner" })).toBe("Bots on box can’t use this computer: this app isn’t paired with it as its owner.");
   expect(lendLine({ name: "box", lendable: false, why: "old" })).toBe("Update box to let its bots use this computer.");
   expect(lendLine({ name: "box", lendable: false, why: "off" })).toBe("Computer sharing is turned off on box, so its bots can’t use this computer. Ask a bot there to turn Computer sharing back on.");
@@ -102,7 +102,7 @@ it("in a browser, for a bot set to This computer: only the app on a computer can
   Object.assign(window, { ogb: undefined });
   capabilities = { host: { label: "Browser", platform: "unknown" }, localComputer: { available: false } };
   await show(createElement(LendHere, { appNeeded: true }));
-  expect(host.querySelector("[data-lend-browser]")?.textContent).toContain("Or, in the MausBot app on a computer, connect to this server and turn on “Let its bots use this computer”.");
+  expect(host.querySelector("[data-lend-browser]")?.textContent).toContain("Or, in the Revotize Bot app on a computer, connect to this server and turn on “Let its bots use this computer”.");
   expect(host.querySelector("a")?.getAttribute("href")).toBe("https://www.openmausbot.com/download");
   await act(async () => root!.unmount()); root = null;
   await show(createElement(LendHere));

@@ -18,7 +18,7 @@ afterAll(() => vi.unstubAllGlobals());
 describe("Mac local computer status", () => {
   it("shows the recorded Accessibility failure and its matching recovery actions", () => {
     const markup = renderToStaticMarkup(createElement(MacLocalControl));
-    expect(markup).toContain("Accessibility is required for MausBot");
+    expect(markup).toContain("Accessibility is required for Revotize Bot");
     expect(markup).toContain("Open Accessibility Settings");
     expect(markup).toContain("Relaunch MausBot");
     expect(markup).not.toContain("Open Screen Recording Settings");

@@ -194,6 +194,7 @@ describe("tFromServer", () => {
       expect(tFromServer("chat.notice.cutOffByRestart", "English", { name: "Scout" })).toBe("Uma reinicialização interrompeu Scout. Retomando.");
       expect(tFromServer("chat.notice.cutOffByRestart", "English")).toBe("English");
       expect(tFromServer("chat.notice.cutOffByRestart", "English", { other: "x" })).toBe("English");
+      expect(tFromServer("routines.server.retryAfterRestart", "English")).toBe("Vai começar novamente em instantes: o Revotize Bot reiniciou durante a execução");
     } finally {
       setLocale("en");
     }

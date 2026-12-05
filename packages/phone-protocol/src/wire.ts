@@ -2,7 +2,7 @@
  * here is one the server emits in every response and SSE frame that carries
  * the shape. */
 import type { PresenceFrame } from "./team-presence.ts"; import type { DefaultGroupKind, DepartmentMetaSnapshot } from "./departments.ts"; import type { BoardItemFrame } from "./board.ts"; import type { HandoffCardFields } from "./sign-in-request.ts";
-import type { DataBroadcast } from "./data-surface.ts";
+import type { DataBroadcast } from "./data-surface.ts"; import type { AlertsChangedFrame } from "./alerts-frame.ts";
 import type { ApprovalMode } from "./approval-mode.ts";
 import type { ToolScope } from "./tool-scope.ts"; import type { ToolGroup } from "./tool-groups.ts";
 import type { CommandAllowlistCandidate } from "./command-allowlist.ts";
@@ -995,6 +995,6 @@ export type ServerFrame =
   /** A job is waiting for the phone whose registry key this is; it polls now. */
   | { kind: "device.job"; phone: string; id: string }
   /** Who is here on a Team Cloud (shared/team-presence.ts). */
-  | PresenceFrame | /** A Team Board item was made, changed or removed (board.ts). */ BoardItemFrame
+  | PresenceFrame | /** A Team Board item was made, changed or removed (board.ts). */ BoardItemFrame | AlertsChangedFrame
   /** The config status object spread flat into the frame. */
   | ({ kind: "config" } & Record<string, unknown>);

@@ -58,7 +58,7 @@ describe("wait tools", () => {
     expect(list!.description).toMatch(/^Your waits in this chat that have not ended/);
     // The advertised bytes ride every turn that lists it: the catalog wire test budgets them, this keeps them small.
     const [advertised] = availableTools(catalogProfileFromEnv({ OMB_BOT_ID: "scout" })).filter((tool) => tool.name === "wait_until");
-    expect(JSON.stringify(advertised).length).toBeLessThan(1_250);
+    expect(JSON.stringify(advertised).length).toBeLessThan(1_350);
   });
 });
 

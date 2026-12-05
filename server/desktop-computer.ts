@@ -5,6 +5,7 @@ import { userErrorThrown } from "./user-errors.ts";
 // it, so a second OpenMausBot server on the same computer (a copy run from source, a demo, a test) never finds this
 // computer, even with the app's own record of its driver in reach. A Mac shared with My Cloud goes through lending, not here.
 import { THIS_COMPUTER_NOT_READY } from "../shared/your-computer.ts";
+import { PRODUCT_NAME } from "../shared/product-name.ts";
 import { cuaUnavailableReason, decodeCuaConnection, type LocalComputerConnection } from "./local-computer.ts";
 
 export const DESKTOP_COMPUTER_GRANT = "openmausbot:local-computer";
@@ -53,7 +54,7 @@ export const desktopComputer = createDesktopComputer();
 /** Why a turn cannot use this computer, in words for the person and the bot alike. */
 export function thisComputerNotReady(desktop: DesktopComputer = desktopComputer, platform: NodeJS.Platform = process.platform): string {
   if (!desktop.granted()) {
-    return "Only the OpenMausBot app on this computer can let a bot use it. Open the app here, or let the bot work in its own browser or on a cloud desktop instead.";
+    return `Only the ${PRODUCT_NAME} app on this computer can let a bot use it. Open the app here, or let the bot work in its own browser or on a cloud desktop instead.`;
   }
   const reason = desktop.unavailableReason();
   if (!reason) return `${THIS_COMPUTER_NOT_READY}make sure OpenMausBot has the permissions it asks for, then restart it`;

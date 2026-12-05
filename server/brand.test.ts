@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { DEFAULT_BRAND, describeBrand, loadBrand, productName } from "./brand.ts";
+import { PRODUCT_NAME } from "../shared/product-name.ts";
 
 const dirs: string[] = [];
 const licensed = (feature: string) => feature === "whitelabel";
@@ -26,7 +27,7 @@ describe("brand.json", () => {
     const file = join(tmpdir(), "omb-brand-missing", "brand.json");
     expect(loadBrand({ file, isEntitled: licensed })).toEqual({ brand: DEFAULT_BRAND, source: "default", file });
     expect(describeBrand(loadBrand({ file, isEntitled: licensed }))).toBe("brand: default");
-    expect(productName(loadBrand({ file, isEntitled: licensed }))).toBe("MausBot");
+    expect(productName(loadBrand({ file, isEntitled: licensed }))).toBe(PRODUCT_NAME);
   });
 
   it("applies a valid file on a licensed server", () => {

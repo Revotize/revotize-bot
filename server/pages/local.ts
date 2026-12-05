@@ -10,6 +10,8 @@ import type { PagesClient, PagesFailure, PageUsage } from "./client.ts";
 import { PublishedPageFiles } from "./owner-files.ts";
 
 export const LOCAL_PAGE_PREFIX = "/p/";
+/** A request for a locally served page, which the app shell must not answer. */
+export const isLocalPagePath = (path: string): boolean => path.startsWith(LOCAL_PAGE_PREFIX);
 export const LOCAL_PAGE_LIMIT = 1000;
 
 /** True when `OMB_LOCAL_PAGES=1` asks for pages served by this server whatever else is configured. */

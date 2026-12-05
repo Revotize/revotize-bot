@@ -94,8 +94,10 @@ and enter the code it prints.
 
 ## Security headers
 
-Caddy adds `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`,
-`Strict-Transport-Security` and `Permissions-Policy` to every response that does
-not already carry them, so the app's own stricter values (for example
-`X-Frame-Options: DENY` on its pages) take precedence. No CSP is set at the edge;
-the app sends its own where it needs one.
+Caddy sets `X-Content-Type-Options`, `Strict-Transport-Security`,
+`Permissions-Policy`, `Cross-Origin-Opener-Policy: same-origin`,
+`Cross-Origin-Resource-Policy: same-origin` and
+`X-Permitted-Cross-Domain-Policies: none` on every response. The app sends its
+own `X-Frame-Options`, `Referrer-Policy` and Content-Security-Policy (`OMB_CSP`),
+so the edge leaves those alone. `Cross-Origin-Embedder-Policy` is deliberately
+not set: it would block cross-origin images and frames.

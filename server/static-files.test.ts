@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
+import { APP_SHELL_CSP } from "./content-security-policy.ts";
 import { serveStatic } from "./static-files.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "omb-static-"));
@@ -29,6 +30,11 @@ describe("serveStatic", () => {
     expect(rail.headers).toMatchObject({ "content-type": "text/html", "cache-control": "no-cache", "x-frame-options": "DENY" });
     expect(rail.headers.etag).toMatch(/^W\/"/);
     expect(rail.headers["content-length"]).toBe(4);
+  });
+
+  it("sends the app shell's policy with HTML only", () => {
+    for (const path of ["/", "/rail", "/settings"]) expect(get(path).headers["content-security-policy"], path).toBe(APP_SHELL_CSP);
+    expect(get("/assets/rail-1a2b.js").headers).not.toHaveProperty("content-security-policy");
   });
 
   it("answers the app's paths with the app, and keeps hashed assets for good", () => {

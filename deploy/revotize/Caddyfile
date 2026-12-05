@@ -1,13 +1,16 @@
 :80 {
 	encode zstd gzip
-	# The app sends its own stricter X-Frame-Options, Referrer-Policy and CSP
-	# frame-ancestors on its pages, so the edge leaves those alone. HSTS is safe
+	# The app sends its own X-Frame-Options, Referrer-Policy and
+	# Content-Security-Policy (OMB_CSP) on its pages, so the edge leaves those alone. HSTS is safe
 	# on :80 because Tailscale serve terminates TLS in front and browsers ignore
 	# HSTS received over plain HTTP.
 	header {
 		X-Content-Type-Options "nosniff"
 		Strict-Transport-Security "max-age=31536000"
 		Permissions-Policy "camera=(), geolocation=(), microphone=(self)"
+		Cross-Origin-Opener-Policy "same-origin"
+		Cross-Origin-Resource-Policy "same-origin"
+		X-Permitted-Cross-Domain-Policies "none"
 	}
 	handle /hooks/* {
 		reverse_proxy unix//run/openmausbot/hooks.sock

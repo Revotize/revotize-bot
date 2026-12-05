@@ -568,9 +568,15 @@ The fragment leaves the tab's address bar and its history entry, but the
 browser's global history may still list the address it opened. By then the
 credential is spent (single use) or expires within two minutes.
 
-The web UI's pages are sent with `Content-Security-Policy: frame-ancestors
-'none'`, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer`
-(`serveStatic`, `server/index.ts`): no other page can frame them. Nothing
+The web UI's pages are sent with a Content-Security-Policy that ends in
+`frame-ancestors 'none'`, plus `X-Frame-Options: DENY` and `Referrer-Policy:
+no-referrer` (`serveStatic`, `server/static-files.ts`; the policy is
+`server/content-security-policy.ts`): no other page can frame them. The policy
+also sets `default-src 'self'`, `object-src 'none'`, `base-uri 'self'` and
+`form-action 'self'`. Its script, style, connect and frame sources stay broad
+because chat apps are sandboxed `srcdoc` frames, which inherit the page's
+policy. `OMB_CSP` replaces the whole policy with its value; `OMB_CSP=off`
+leaves only `frame-ancestors 'none'`. Nothing
 frames the web UI: the desktop app shows it in its own window.
 
 ## This computer works for your Clouds

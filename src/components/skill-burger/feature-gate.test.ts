@@ -41,11 +41,13 @@ describe("the Skill Burger switch", () => {
     expect(threadTabsEnabled({ features: { threadTabs: true } })).toBe(true);
   });
 
-  it("shows Skill Burgers in the tools menu by default, hides it while off, and brings it back on", () => {
-    expect(phoneTools()).toContain("skill-burgers");
-    fixture.config = { features: { skillBurger: false } };
+  it("shows Skill Burgers in the tools menu only with the cloud menu on, and hides it while the switch is off", () => {
     expect(phoneTools()).not.toContain("skill-burgers");
-    fixture.config = { features: { skillBurger: true } };
+    fixture.config = { features: { cloudMenu: true } };
+    expect(phoneTools()).toContain("skill-burgers");
+    fixture.config = { features: { cloudMenu: true, skillBurger: false } };
+    expect(phoneTools()).not.toContain("skill-burgers");
+    fixture.config = { features: { cloudMenu: true, skillBurger: true } };
     expect(phoneTools()).toContain("skill-burgers");
   });
 
@@ -53,7 +55,7 @@ describe("the Skill Burger switch", () => {
     const source = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
     expect(source("../ChatView.tsx")).toMatch(/\{skillBurger && <SkillBurgerSlot /);
     expect(source("../../App.tsx")).toContain('state.activeView === "skill-burgers" && skillBurger ? (');
-    expect(source("../SidebarProfileMenu.tsx")).toContain('onSkillBurgers: skillBurger ? () => dispatch({ type: "showSkillBurgers" }) : undefined,');
+    expect(source("../SidebarProfileMenu.tsx")).toContain('onSkillBurgers: skillBurger && cloudMenu ? () => dispatch({ type: "showSkillBurgers" }) : undefined,');
     expect(source("../bot-panel/pages.tsx")).toMatch(/\{skillBurger && <SavedWorkflowsCard /);
     for (const path of ["../ChatView.tsx", "../../App.tsx", "../SidebarProfileMenu.tsx", "../bot-panel/pages.tsx"]) {
       expect(source(path), path).toContain('skillBurger = useFeature("skillBurger")');

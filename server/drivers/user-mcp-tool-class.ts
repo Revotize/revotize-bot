@@ -25,7 +25,15 @@ const WRITE_WORDS: ReadonlySet<string> = new Set([
 ]);
 
 /** Words that change something unless the name reads them: get_post and get_adset_budget read, set_daily_budget writes. */
-const AMBIGUOUS_WORDS: ReadonlySet<string> = new Set(["post", "set", "budget", "bid", "status"]);
+const AMBIGUOUS_VERBS: ReadonlySet<string> = new Set(["post", "set"]);
+
+/** Nouns that point at a change only beside another word (change_campaign_status); alone, a tool named status reports it. */
+const AMBIGUOUS_NOUNS: ReadonlySet<string> = new Set(["budget", "bid", "status"]);
+
+function ambiguousWrite(parts: readonly string[]): boolean {
+  return parts.some((word) => AMBIGUOUS_VERBS.has(word))
+    || (parts.some((word) => AMBIGUOUS_NOUNS.has(word)) && parts.some((word) => !AMBIGUOUS_NOUNS.has(word)));
+}
 
 const READ_PREFIXES: ReadonlySet<string> = new Set(["get", "list", "search", "read", "describe", "fetch"]);
 
@@ -40,7 +48,7 @@ export function classifyUserMcpTool(name: string, annotations?: unknown, server 
   if (KNOWN_WRITES.has(parts.join("_")) || hints.destructiveHint === true) return "write";
   if (parts.some((word) => WRITE_WORDS.has(word))) return "write";
   const reads = parts.length > 0 && READ_PREFIXES.has(parts[0]!);
-  if (!reads && parts.some((word) => AMBIGUOUS_WORDS.has(word))) return "write";
+  if (!reads && ambiguousWrite(parts)) return "write";
   if (isOutboundTool(`mcp__${server}__${name}`)) return "write";
   return hints.readOnlyHint === true || reads ? "read" : "unknown";
 }

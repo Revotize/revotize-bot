@@ -45,6 +45,11 @@ describe("classifyUserMcpTool", () => {
     expect(classifyUserMcpTool("echo")).toBe("unknown");
   });
 
+  it("a bare status, budget or bid names a lookup, not a change", () => {
+    expect(classifyUserMcpTool("status")).toBe("unknown");
+    expect(classifyUserMcpTool("budget")).toBe("unknown");
+  });
+
   it("a verb inside a longer word does not count", () => {
     expect(classifyUserMcpTool("list_deployments")).toBe("read");
     expect(classifyUserMcpTool("campaign_updates")).toBe("unknown");

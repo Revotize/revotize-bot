@@ -278,8 +278,14 @@ describe("toolbar tools layout", () => {
     }
   });
 
+  it("leaves Published apps out unless the cloud menu is on", () => {
+    fixture.advanced = true;
+    expect(render("comfortable").html).not.toContain('data-sidebar-nav="published-apps"');
+  });
+
   it("toolbar keeps tour anchors and aria-current", () => {
     fixture.advanced = true;
+    fixture.state.config = { features: { cloudMenu: true } };
     fixture.state.activeView = "routines";
     const { html } = render("comfortable", { toolsLayout: "toolbar" });
     expect(html).toContain('data-tour="tools"');
@@ -306,6 +312,8 @@ describe("toolbar tools layout", () => {
 
   it("toolbar applies to Advanced mode's three places; Simple mode keeps them in the bottom bar instead", () => {
     fixture.advanced = true;
+    expect(render("comfortable", { toolsLayout: "toolbar" }).html.match(/data-sidebar-nav="/g)).toHaveLength(2);
+    fixture.state.config = { features: { cloudMenu: true } };
     expect(render("comfortable", { toolsLayout: "toolbar" }).html.match(/data-sidebar-nav="/g)).toHaveLength(3);
     fixture.advanced = false;
     expect(render("comfortable", { toolsLayout: "toolbar" }).html).toBe("");

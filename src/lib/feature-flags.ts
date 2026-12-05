@@ -1,7 +1,7 @@
 import { t } from "./i18n";
 
 export interface FeatureFlagConfig {
-  features?: { skillAuthoring?: boolean; skillReview?: boolean; skillReviewSteps?: number; showToolCalls?: boolean; browser?: boolean; sharedComputers?: boolean; claudeUserMcp?: boolean; claudeUserSkills?: boolean; continueAfterLimit?: boolean; skillsLibrary?: boolean; shareLearnedSkills?: "off" | "ask" | "auto"; roomMemoryCapture?: boolean; savedSteps?: boolean; savedStepsHere?: boolean; usbPhoneTakeover?: boolean; skillBurger?: boolean; threadTabs?: boolean; roomFeed?: boolean; roomFeedSince?: number; suggestedReplies?: boolean; promotions?: boolean; grokMigration?: boolean; serviceWorker?: boolean };
+  features?: { skillAuthoring?: boolean; skillReview?: boolean; skillReviewSteps?: number; showToolCalls?: boolean; browser?: boolean; sharedComputers?: boolean; claudeUserMcp?: boolean; claudeUserSkills?: boolean; continueAfterLimit?: boolean; skillsLibrary?: boolean; shareLearnedSkills?: "off" | "ask" | "auto"; roomMemoryCapture?: boolean; savedSteps?: boolean; savedStepsHere?: boolean; usbPhoneTakeover?: boolean; skillBurger?: boolean; threadTabs?: boolean; roomFeed?: boolean; roomFeedSince?: number; suggestedReplies?: boolean; promotions?: boolean; grokMigration?: boolean; serviceWorker?: boolean; cloudMenu?: boolean };
   browserEngine?: { kind: "engine" | "unavailable"; reason?: string; installable?: boolean; installing?: boolean; installError?: string };
 }
 
@@ -109,6 +109,12 @@ export function skillBurgerEnabled(config: FeatureFlagConfig | null | undefined)
 /** Cloud and Team offers and sponsored cards. On unless the place switched them off. */
 export function promotionsEnabled(config: FeatureFlagConfig | null | undefined): boolean {
   return config?.features?.promotions !== false;
+}
+
+/** Upstream cloud and marketing places: Create a team, Published apps, Skill Burgers, Announcements, Plan & billing, and
+ * Help's links to upstream docs and chat. Off unless the server reports it on (OMB_SHOW_CLOUD_MENU=1). */
+export function cloudMenuEnabled(config: FeatureFlagConfig | null | undefined): boolean {
+  return config?.features?.cloudMenu === true;
 }
 
 /** The Move from Grok Bot popup. Off unless the server reports it on (OMB_SHOW_GROK_MIGRATION=1). */

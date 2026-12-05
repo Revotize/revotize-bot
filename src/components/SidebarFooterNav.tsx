@@ -7,6 +7,7 @@ import { cn } from "@/lib/cn";
 import { useCloudFilesReady } from "@/lib/cloud-files";
 import { t } from "@/lib/i18n";
 import { useAdvancedMode } from "@/lib/interface-mode";
+import { cloudMenuEnabled } from "@/lib/feature-flags";
 import { useWebPanels } from "@/lib/web-panel-preferences";
 import { useSidebarToolsLayout, type SidebarDensity } from "@/lib/sidebar-preferences";
 import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select";
@@ -118,7 +119,7 @@ export function SidebarFooterNav({
   collapsed?: boolean;
   onToggleCollapsed?: () => void;
 }) {
-  const { activeView, pluginsOpen, hasTeam, webPanelId } = useStoreSelector((state) => ({ activeView: state.activeView, pluginsOpen: state.pluginsOpen, hasTeam: Boolean(state.config?.team), webPanelId: state.webPanelId }), sameFields);
+  const { activeView, pluginsOpen, hasTeam, webPanelId, cloudMenu } = useStoreSelector((state) => ({ activeView: state.activeView, pluginsOpen: state.pluginsOpen, hasTeam: Boolean(state.config?.team), webPanelId: state.webPanelId, cloudMenu: cloudMenuEnabled(state.config) }), sameFields);
   const dispatch = useStoreDispatch();
   const advanced = useAdvancedMode();
   const webPanels = useWebPanels();
@@ -177,14 +178,16 @@ export function SidebarFooterNav({
         />
       )}
       {filesRow}
-      <NavRow
-        id="published-apps"
-        label={t("sidebar.nav.publishedApps")}
-        iconsOnly={iconsOnly || toolbar}
-        active={activeView === "published-apps"}
-        icon={(active) => <Rocket size={iconSize} className={tone(active)} />}
-        onClick={() => dispatch({ type: "showPublishedApps" })}
-      />
+      {cloudMenu && (
+        <NavRow
+          id="published-apps"
+          label={t("sidebar.nav.publishedApps")}
+          iconsOnly={iconsOnly || toolbar}
+          active={activeView === "published-apps"}
+          icon={(active) => <Rocket size={iconSize} className={tone(active)} />}
+          onClick={() => dispatch({ type: "showPublishedApps" })}
+        />
+      )}
       {hasTeam && (
         <NavRow
           id="team-files"

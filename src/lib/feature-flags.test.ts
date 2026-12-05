@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { builtInBrowserEnabled, grokMigrationEnabled, parseSkillReviewSteps, roomMemoryCaptureEnabled, savedStepsEnabled, shareLearnedSkillsMode, sharedComputersEnabled, showToolCallsEnabled, skillAuthoringEnabled, skillReviewEnabled, skillReviewSteps, skillReviewUnavailableEngines, suggestedRepliesEnabled, usbPhoneTakeoverEnabled } from "./feature-flags";
+import { builtInBrowserEnabled, cloudMenuEnabled, grokMigrationEnabled, parseSkillReviewSteps, roomMemoryCaptureEnabled, savedStepsEnabled, shareLearnedSkillsMode, sharedComputersEnabled, showToolCallsEnabled, skillAuthoringEnabled, skillReviewEnabled, skillReviewSteps, skillReviewUnavailableEngines, suggestedRepliesEnabled, usbPhoneTakeoverEnabled } from "./feature-flags";
 
 describe("experimental feature flags", () => {
   it("keeps skill authoring on by default, before and after the config arrives", () => {
@@ -109,5 +109,12 @@ describe("saved steps flag", () => {
     expect(grokMigrationEnabled(null)).toBe(false);
     expect(grokMigrationEnabled({ features: {} })).toBe(false);
     expect(grokMigrationEnabled({ features: { grokMigration: true } })).toBe(true);
+  });
+
+  it("keeps the upstream cloud menu off unless the server reports it on", () => {
+    expect(cloudMenuEnabled(null)).toBe(false);
+    expect(cloudMenuEnabled({ features: {} })).toBe(false);
+    expect(cloudMenuEnabled({ features: { cloudMenu: false } })).toBe(false);
+    expect(cloudMenuEnabled({ features: { cloudMenu: true } })).toBe(true);
   });
 });

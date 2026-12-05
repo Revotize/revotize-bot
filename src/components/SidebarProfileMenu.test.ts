@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   cloudUsageSummary,
   helpMenuItems,
+  selfHostedHelp,
   phoneDevicesItem,
   phoneDevicesSubtitle,
   placeMenuItems,
@@ -390,6 +391,16 @@ describe("Announcements in the profile menu", () => {
     const rows = helpMenuItems({ update: { key: "update", label: "Check for updates", onSelect: noop }, ...actions });
     expect(rows.map((item) => item.key)).toEqual(["help", "whats-new", "shortcuts", "feedback", "update", "about"]);
     expect(rows.filter((item) => item.separatorBefore).map((item) => item.key)).toEqual(["update"]);
+  });
+
+  it("leaves upstream's docs, chat and releases out of Help unless the cloud menu is on", () => {
+    const actions = { onShortcuts: noop, onAbout: noop, onHelp: noop, onFeedback: noop, onWhatsNew: noop };
+    expect(helpMenuItems({ update: null, ...selfHostedHelp(actions, false) }).map((item) => item.key)).toEqual(["shortcuts", "about"]);
+    expect(helpMenuItems({ update: null, ...selfHostedHelp(actions, true) }).map((item) => item.key)).toEqual(["help", "whats-new", "shortcuts", "feedback", "about"]);
+  });
+
+  it("shows no Published apps, Skill Burgers or Create a team row when their callbacks are left out", () => {
+    expect(toolMenuItems({ activeView: "chat", automationsNeedYou: false, onAutomations: noop }).map((item) => item.key)).toEqual(["automations"]);
   });
 
   it("raises the avatar's dot red, and names it on the button, while an announcement is new", () => {

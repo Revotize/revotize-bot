@@ -9,7 +9,7 @@ export function sandboxInstallCommand(domain: string): string {
 
 /** The row's words: what the sandbox does here now, why when it is not on, and the one thing that turns it on. A check
  * that only warns is shown, quietly; one that must pass is red, and with `required` it refuses bots' commands. */
-export function botSandboxLines(status: BotSandboxStatus, domain: string): { value: string; detail: string; tone: "ok" | "danger" | "quiet"; command?: string } {
+export function botSandboxLines(status: BotSandboxStatus, domain: string): { value: string; detail: string; tone: "ok" | "danger" | "quiet"; command?: string; note?: string } {
   const failed = status.checks?.failed ?? [];
   const must = mustPassFailures(failed);
   const warned = failed.filter((id) => !must.includes(id));
@@ -26,8 +26,15 @@ export function botSandboxLines(status: BotSandboxStatus, domain: string): { val
           : status.reason === "podman" ? t("botSandbox.reason.podman")
           : status.reason === "self-check-failed" ? t("botSandbox.reason.selfCheckFailed", { failed: (must.length ? must : ["no-answer"]).join(", ") })
             : t("botSandbox.reason.notPrepared");
-  // The installer's command is Docker's; under Podman the reason says what to do instead.
-  const command = !status.podman && (status.reason === "userns-refused" || status.reason === "switched-off") ? sandboxInstallCommand(domain) : undefined;
-  if (status.state === "refusing") return { value: t("botSandbox.refusing"), detail: `${t("botSandbox.refusingDetail")} ${why}`, tone: "danger", command };
-  return { value: t("botSandbox.off"), detail: `${t("botSandbox.offDetail")} ${why}`, tone: status.reason === "switched-off" ? "quiet" : "danger", command };
+  const fix = sandboxFix(status, domain);
+  if (status.state === "refusing") return { value: t("botSandbox.refusing"), detail: `${t("botSandbox.refusingDetail")} ${why}`, tone: "danger", ...fix };
+  return { value: t("botSandbox.off"), detail: `${t("botSandbox.offDetail")} ${why}`, tone: status.reason === "switched-off" ? "quiet" : "danger", ...fix };
+}
+
+/** The upstream installer prepares a bare host; under Podman the reason already says what to do, and in our Docker
+ * deployment the host is prepared by hand. */
+function sandboxFix(status: BotSandboxStatus, domain: string): { command?: string; note?: string } {
+  if (status.podman || (status.reason !== "userns-refused" && status.reason !== "switched-off")) return {};
+  if (!status.container) return { command: sandboxInstallCommand(domain) };
+  return status.reason === "userns-refused" ? { note: t("botSandbox.containerFix") } : {};
 }

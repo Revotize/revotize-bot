@@ -13,7 +13,8 @@ export function BotSandboxRow() {
     <SettingRow
       title={t("botSandbox.title")}
       subtitle={lines.detail}
-      message={lines.command ? <span className="text-ink-secondary">{t("botSandbox.fix")} <code className="select-all break-all">{lines.command}</code></span> : undefined}
+      message={lines.command ? <span className="text-ink-secondary">{t("botSandbox.fix")} <code className="select-all break-all">{lines.command}</code></span>
+        : lines.note ? <span className="text-ink-secondary">{lines.note}</span> : undefined}
     >
       <span data-bot-sandbox={status.state} className={lines.tone === "danger" ? "text-[14px] text-danger" : "text-[14px] text-ink-secondary"}>{lines.value}</span>
     </SettingRow>

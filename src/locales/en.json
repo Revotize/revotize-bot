@@ -11512,6 +11512,7 @@
   "botSandbox.reason.selfCheckFailed": "Its self-check failed: {failed}. Restart the server once that is fixed. On the server, run: docker compose exec omb node dist-server/bot-box/box-check.js --public=none",
   "botSandbox.checksWarned": "Its self-check warned about: {warned}. Bots are still kept from the server's settings and keys.",
   "botSandbox.fix": "To turn it on, run the install command on the server again:",
+  "botSandbox.containerFix": "This server runs in a container without user namespaces, so the sandbox is off. Chat-engine bots have no shell; see deploy/revotize/README.md to enable it on the host.",
   "activity.action.update.server": "Asked the server to update",
   "native.update.forServer": "{server} asks to update this app. Version {version} is ready. Restart now to install it?",
   "native.update.forServerDetail": "Bots running on this computer stop while the app restarts.",

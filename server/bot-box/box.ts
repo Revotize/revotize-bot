@@ -10,6 +10,7 @@ import { dirname, join, relative, resolve, sep } from "node:path";
 
 import { writeFileAtomic } from "../atomic.ts";
 import { engineInstallRoots } from "../engine-roots.ts";
+import { serverInstall } from "../environment.ts";
 import { homeProgramDirs, resetPathCache } from "../env-path.ts";
 import { SERVER_ROOT, resolveProxy } from "../proxy-paths.ts";
 import { bridgedCommand, type BridgeTools } from "./bridge.ts";
@@ -287,6 +288,7 @@ export interface StartOptions {
   log?: (line: string) => void;
   /** Overrides for tests. */
   detect?: (env: Record<string, string | undefined>) => BoxDetection;
+  dockerEnv?: () => boolean;
 }
 
 export function defaultCodeRoots(): string[] {
@@ -455,7 +457,9 @@ export class BotBox {
    * a Cloud, a server run from source), so those show nothing new. */
   sandboxStatus(): BotSandboxStatus | null {
     if (!this.started || !this.shown) return null;
-    const podman = podmanContainer(this.started.env ?? process.env) ? { podman: true } : {};
+    const env = this.started.env ?? process.env;
+    const podman = podmanContainer(env) ? { podman: true }
+      : serverInstall(env, process.argv[1] ?? "", this.started.dockerEnv) === "docker" ? { container: true } : {};
     const checks = this.runner && this.checks
       ? { passed: this.checks.passed, total: this.checks.total, failed: [...this.checks.failed], warned: this.checks.failed.filter((id) => BOX_WARN_ONLY_CHECKS.includes(id)) }
       : null;

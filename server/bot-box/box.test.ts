@@ -226,7 +226,7 @@ describe("BotBox", () => {
     expect(box.refusing()).toBe(true);
     expect(() => box.wrap({ command: "claude", args: [], env: {} })).toThrow(/requires the bots' sandbox, and it could not start: this host does not let/);
     try { box.wrap({ command: "claude", args: [], env: {} }); } catch (error) { expect((error as { code?: string }).code).toBe("EBOXREQUIRED"); }
-    expect(box.sandboxStatus()).toEqual({ state: "refusing", reason: "userns-refused", required: true, checks: null });
+    expect(box.sandboxStatus()).toMatchObject({ state: "refusing", reason: "userns-refused", required: true, checks: null });
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatch(/^bot box: REQUIRED but it could not start \(userns-refused\): every bot's command is refused until it can, because this host does not let the server's container make the sandbox's namespaces/);
   });
@@ -235,7 +235,7 @@ describe("BotBox", () => {
     const box = new BotBox();
     boxes.push(box);
     const lines: string[] = [];
-    await box.start({ dataDir: temp(), home: temp(), port: 8799, denyEnv: new Set(), env: { OMB_SERVER_IMAGE: "1" }, log: (line) => lines.push(line), detect: () => ({ box: "off", reason: "userns-refused", tools: null }) });
+    await box.start({ dataDir: temp(), home: temp(), port: 8799, denyEnv: new Set(), env: { OMB_SERVER_IMAGE: "1" }, log: (line) => lines.push(line), detect: () => ({ box: "off", reason: "userns-refused", tools: null }), dockerEnv: () => false });
     expect(box.refusing()).toBe(false);
     expect(box.wrap({ command: "claude", args: [], env: {} })).toBeNull();
     expect(box.sandboxStatus()).toEqual({ state: "off", reason: "userns-refused", required: false, checks: null });
@@ -243,7 +243,15 @@ describe("BotBox", () => {
     const off = new BotBox();
     boxes.push(off);
     await off.start({ dataDir: temp(), home: temp(), port: 8799, denyEnv: new Set(), env: { OMB_IMAGE: "server", OMB_BOT_BOX: "0" }, log: () => {} });
-    expect(off.sandboxStatus()).toEqual({ state: "off", reason: "switched-off", required: false, checks: null });
+    expect(off.sandboxStatus()).toMatchObject({ state: "off", reason: "switched-off", required: false, checks: null });
+    const docker = new BotBox();
+    boxes.push(docker);
+    await docker.start({ dataDir: temp(), home: temp(), port: 8799, denyEnv: new Set(), env: { OMB_SERVER_IMAGE: "1" }, log: () => {}, detect: () => ({ box: "off", reason: "userns-refused", tools: null }), dockerEnv: () => true });
+    expect(docker.sandboxStatus()).toEqual({ state: "off", reason: "userns-refused", required: false, checks: null, container: true });
+    const podman = new BotBox();
+    boxes.push(podman);
+    await podman.start({ dataDir: temp(), home: temp(), port: 8799, denyEnv: new Set(), env: { OMB_SERVER_IMAGE: "1", container: "podman", OMB_BOT_BOX: "1" }, log: () => {}, detect: () => ({ box: "off", reason: "userns-refused", tools: null }), dockerEnv: () => true });
+    expect(podman.sandboxStatus()).toEqual({ state: "off", reason: "userns-refused", required: false, checks: null, podman: true });
   });
 
   it.skipIf(process.platform === "win32")("required and running: a self-check that fails a must-pass check, or gives no answer, refuses every spawn; a warning never does", async () => {
@@ -259,7 +267,7 @@ describe("BotBox", () => {
     warned.box.noteChecks({ passed: 30, total: 32, failed: ["hostname-private", "nested-userns-blocked"], at: 1 }, (line) => warned.lines.push(line));
     expect(warned.box.refusing()).toBe(false);
     expect(warned.box.wrap({ command: "/usr/bin/true", args: [], env: { PATH: "/usr/bin" } })?.command).toBe("/usr/bin/bwrap");
-    expect(warned.box.sandboxStatus()).toEqual({ state: "on", reason: null, required: true, checks: { passed: 30, total: 32, failed: ["hostname-private", "nested-userns-blocked"], warned: ["hostname-private", "nested-userns-blocked"] } });
+    expect(warned.box.sandboxStatus()).toMatchObject({ state: "on", reason: null, required: true, checks: { passed: 30, total: 32, failed: ["hostname-private", "nested-userns-blocked"], warned: ["hostname-private", "nested-userns-blocked"] } });
 
     const failed = await started({ OMB_BOT_BOX: "required", OMB_SERVER_IMAGE: "1" });
     failed.box.noteChecks({ passed: 31, total: 33, failed: ["config-hidden", "nested-userns-blocked"], at: 1 }, (line) => failed.lines.push(line));
@@ -304,7 +312,7 @@ describe("BotBox", () => {
     expect(required.enabled()).toBe(false);
     expect(required.refusing()).toBe(true);
     expect(() => required.wrap({ command: "claude", args: [], env: {} })).toThrow(/could not start: it could not open its gates/);
-    expect(required.sandboxStatus()).toEqual({ state: "refusing", reason: "start-failed", required: true, checks: null });
+    expect(required.sandboxStatus()).toMatchObject({ state: "refusing", reason: "start-failed", required: true, checks: null });
     expect(lines[0]).toMatch(/^bot box: could not start: /);
     expect(lines[1]).toMatch(/^bot box: REQUIRED but it could not start \(start-failed\)/);
     // The server image without `required` (a bare `docker run`): the box was found, so no bot runs without it.
@@ -314,7 +322,7 @@ describe("BotBox", () => {
     await image.start({ dataDir: blocked(), home: temp(), port: 8799, denyEnv: new Set(), env: { OMB_SERVER_IMAGE: "1" }, log: (line) => imageLines.push(line), detect: () => tools });
     expect(image.refusing()).toBe(true);
     expect(() => image.wrap({ command: "claude", args: [], env: {} })).toThrow(/could not start: it could not open its gates/);
-    expect(image.sandboxStatus()).toEqual({ state: "refusing", reason: "start-failed", required: false, checks: null });
+    expect(image.sandboxStatus()).toMatchObject({ state: "refusing", reason: "start-failed", required: false, checks: null });
     expect(imageLines[1]).toMatch(/^bot box: found but it could not start \(start-failed\)/);
     // A Cloud home (Team Clouds too) and a desktop that switched the box on: the start fails, so the server never serves
     // a bot unconfined, and the gates it opened are closed again.
@@ -348,7 +356,7 @@ describe("BotBox", () => {
     expect(box.refusing()).toBe(false);
     expect(box.hardensServerReads()).toBe(true);
     expect(box.wrap({ command: "/usr/bin/codex", args: [], env: { PATH: "/usr/bin" } })?.command).toBe("/usr/bin/bwrap");
-    expect(box.sandboxStatus()).toEqual({ state: "on", reason: null, required: true, checks: null });
+    expect(box.sandboxStatus()).toMatchObject({ state: "on", reason: null, required: true, checks: null });
     box.noteChecks({ passed: 30, total: 31, failed: ["egress-public-allowed"], at: 1 }, () => {});
     expect(box.sandboxStatus()?.checks).toEqual({ passed: 30, total: 31, failed: ["egress-public-allowed"], warned: ["egress-public-allowed"] });
     expect(box.refusing()).toBe(false);

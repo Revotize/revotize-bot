@@ -747,7 +747,7 @@ const TOOL_DEFINITIONS = [
     description:
       "Your skills (SKILL.md). A lasting rule from the person for how to do a kind of task (format, order, required fields, steps; \"from now on…\", a correction) goes in that task's skill this turn, not memory: patch your learned skill for it, or create one with person_rules true." +
       " patch swaps one exact, unique old_string for new_string (read the file first); update rewrites it all (last resort); create refuses an existing name. Change an imported, library or shared skill only when the person named it." +
-      " Also import from GitHub or skills.sh (source; reviewed like create), turn your skills on or off, or delete one." + CHIEF_SKILLS_TARGET + APPLIES_OUTCOME,
+      " Also import from a git repo or skills.sh link (source, exactly as given; reviewed like create), turn your skills on or off, or delete one." + CHIEF_SKILLS_TARGET + APPLIES_OUTCOME,
     inputSchema: {
       type: "object",
       additionalProperties: false,

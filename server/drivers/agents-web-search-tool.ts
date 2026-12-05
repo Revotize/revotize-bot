@@ -14,7 +14,7 @@ export async function callWebSearchTool(args: Json, context: ToolCallContext): P
 export const WEB_SEARCH_TOOL_DEFINITION = {
   name: WEB_SEARCH_TOOL,
   description:
-    "Search the web and get a short answer with its sources. Read-only. Returns {answer, results:[{title, url, snippet}]}. Use it for current facts, news, prices, docs and anything past your training; cite the urls you rely on. Write one focused query; open a result in the browser only when the snippet is not enough.",
+    "Search the web and get a short answer with its sources. Read-only. Returns {answer, results:[{title, url, snippet}]}. Use it for any current or factual question you are not sure of, news, prices, docs and anything past your training; cite the urls you rely on. Write one focused query; open a result in the browser only when the snippet is not enough.",
   inputSchema: {
     type: "object",
     additionalProperties: false,

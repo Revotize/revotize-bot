@@ -1494,7 +1494,7 @@
     },
     {
       "name": "generate_image",
-      "description": "Create one image from a description and optional reference images. The person sees it in the chat once made; do not attach, describe or link it again. Prompt in English, concrete and visual.",
+      "description": "Create one image (picture, ad creative, logo, mockup) from a description and optional reference images. The person sees it in the chat once made; do not attach, describe or link it again. Prompt in English, concrete and visual.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -2234,7 +2234,7 @@
     },
     {
       "name": "wait_until",
-      "description": "Tell the person in this chat when something happens. No AI runs while you wait. Ends after hours (default 24, 1-168).",
+      "description": "Tell the person in this chat when something happens: a JSON value at a url passes a number (json_value), a page shows text, a file, process or bot changes. No AI runs while you wait. Ends after hours (default 24, 1-168).",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,
@@ -2574,7 +2574,7 @@
     },
     {
       "name": "skill_manage",
-      "description": "Your skills (SKILL.md). A lasting rule from the person for how to do a kind of task (format, order, required fields, steps; \"from now on…\", a correction) goes in that task's skill this turn, not memory: patch your learned skill for it, or create one with person_rules true. patch swaps one exact, unique old_string for new_string (read the file first); update rewrites it all (last resort); create refuses an existing name. Change an imported, library or shared skill only when the person named it. Also import from GitHub or skills.sh (source; reviewed like create), turn your skills on or off, or delete one. A Chief of Staff may switch teammates' skills in one go (action teammates). It applies at once, with an Undo where possible: read the result before saying it did. It never raises another bot's execution permissions.",
+      "description": "Your skills (SKILL.md). A lasting rule from the person for how to do a kind of task (format, order, required fields, steps; \"from now on…\", a correction) goes in that task's skill this turn, not memory: patch your learned skill for it, or create one with person_rules true. patch swaps one exact, unique old_string for new_string (read the file first); update rewrites it all (last resort); create refuses an existing name. Change an imported, library or shared skill only when the person named it. Also import from a git repo or skills.sh link (source, exactly as given; reviewed like create), turn your skills on or off, or delete one. A Chief of Staff may switch teammates' skills in one go (action teammates). It applies at once, with an Undo where possible: read the result before saying it did. It never raises another bot's execution permissions.",
       "inputSchema": {
         "type": "object",
         "additionalProperties": false,

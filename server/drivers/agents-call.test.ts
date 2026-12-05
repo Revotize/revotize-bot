@@ -240,7 +240,7 @@ describe("skill_manage", () => {
 
   it("tells bots they can import a skill from GitHub or skills.sh", () => {
     const tool = availableTools({ ...catalogProfileFromEnv({}), skillAuthoring: true }).find((entry) => entry.name === "skill_manage");
-    expect(tool?.description).toContain("Also import from GitHub or skills.sh (source; reviewed like create)");
+    expect(tool?.description).toContain("Also import from a git repo or skills.sh link (source, exactly as given; reviewed like create)");
     expect(tool?.inputSchema.properties).toMatchObject({ action: { enum: expect.arrayContaining(["import"]) } });
   });
 

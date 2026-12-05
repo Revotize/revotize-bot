@@ -70,7 +70,8 @@ const PROMPT_BUDGET_BASELINE: Record<string, number> = {
   // +278 on purpose: say what you will deliver, publish what others will open (only with publish_page), own an undone look-up.
   // +137 on purpose: a learned skill's format for a task (its next steps, owners, due dates) wins over "stop when done".
   // +482 on purpose: call the tool the person asked for in the same turn instead of answering from memory.
-  "reply-habits": 2943,
+  // +474 on purpose: reach for search, todo, watches, images and skill imports unprompted; keep their URLs and IDs as given.
+  "reply-habits": 3417,
   "tool-bridge": 593,
   "sign-in": 2552,
   "chief-of-staff": 4856,
@@ -89,11 +90,11 @@ const PROMPT_BUDGET_BASELINE: Record<string, number> = {
   "computer:box": 4034,
   "computer:vps": 4678,
   "computer:local": 4987,
-  "claude:direct-chat": 9338,
-  "claude:setup-chat": 11734,
+  "claude:direct-chat": 9812,
+  "claude:setup-chat": 12208,
   "claude:volatile-note": 178,
-  "codex:direct-chat": 9338,
-  "codex:setup-chat": 11734,
+  "codex:direct-chat": 9812,
+  "codex:setup-chat": 12208,
   "codex:resumed-instructions": 213,
   "codex:volatile-note": 97,
 };

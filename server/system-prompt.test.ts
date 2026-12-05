@@ -644,6 +644,18 @@ describe("how every bot replies", () => {
     ]) expect(REPLY_HABITS_PROMPT).toContain(habit);
   });
 
+  it("reaches for search, todo, watch, image and skill tools unprompted, and keeps the person's URLs and IDs as given", () => {
+    for (const habit of [
+      "Reach for the tools you have without being asked: current facts or anything after your training: search the web;",
+      "\"remind me\", \"keep a list\", tasks to track: your todo list;",
+      "a watch (JSON values and page text work);",
+      "an image or ad creative: generate it;",
+      "a skill or repo link: install it. Never say you cannot before trying.",
+      "Use every URL, path, ID and number they give exactly as given; never swap in a different repo, domain or ID.",
+    ]) expect(REPLY_HABITS_PROMPT).toContain(habit);
+    expect(REPLY_HABITS_PROMPT).not.toMatch(/web_search|wait_until|json_value|generate_image|skill_manage/);
+  });
+
   it("tells only a turn that has publish_page to publish what others will open, and to say the link is public", () => {
     expect(REPLY_HABITS_PROMPT).not.toContain("published to a link");
     expect(PUBLISH_HABIT).toContain("Something for others to open (share, send to someone, post) is a page published to a link, unless they asked for a format: say anyone with the link can open it.");

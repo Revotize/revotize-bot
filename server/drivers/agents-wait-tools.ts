@@ -1,4 +1,5 @@
 import { WAIT_HOURS, WAIT_KINDS } from "../../shared/waits.ts";
+import { JSON_OPS } from "../wait-json-probe.ts";
 import type { ToolCallContext, ToolCallResult } from "./agents-call.ts";
 import type { Json } from "./agents-client.ts";
 
@@ -28,11 +29,13 @@ export const WAIT_TOOL_DEFINITIONS = [
         kind: {
           type: "string",
           enum: [...WAIT_KINDS],
-          description: "url_*: the page at url has or lacks text. file_*: path exists, is gone or changes. process_*: process (name or pid) runs or stops. bot_idle: bot (name or id) finishes its work.",
+          description: "url_*: the page at url has or lacks text. file_*: path exists, is gone or changes. process_*: process (name or pid) runs or stops. bot_idle: bot (name or id) finishes its work. json_value: JSON at url, at path (a.0.b), meets op value.",
         },
         url: { type: "string" },
         text: { type: "string" },
         path: { type: "string" },
+        op: { type: "string", enum: [...JSON_OPS] },
+        value: { type: "string" },
         process: { type: "string" },
         bot: { type: "string" },
         follow_up: {

@@ -2254,9 +2254,10 @@
               "file_changed",
               "process_running",
               "process_gone",
-              "bot_idle"
+              "bot_idle",
+              "json_value"
             ],
-            "description": "url_*: the page at url has or lacks text. file_*: path exists, is gone or changes. process_*: process (name or pid) runs or stops. bot_idle: bot (name or id) finishes its work."
+            "description": "url_*: the page at url has or lacks text. file_*: path exists, is gone or changes. process_*: process (name or pid) runs or stops. bot_idle: bot (name or id) finishes its work. json_value: JSON at url, at path (a.0.b), meets op value."
           },
           "url": {
             "type": "string"
@@ -2265,6 +2266,21 @@
             "type": "string"
           },
           "path": {
+            "type": "string"
+          },
+          "op": {
+            "type": "string",
+            "enum": [
+              "gt",
+              "gte",
+              "lt",
+              "lte",
+              "eq",
+              "ne",
+              "changed"
+            ]
+          },
+          "value": {
             "type": "string"
           },
           "process": {

@@ -26,6 +26,8 @@ services:
       OPENAI_COMPAT_FALLBACK_MODELS: z-ai/glm-5.2
       OMB_DEFAULT_ENGINE: openai-compat
       OMB_TELEMETRY: "0"
+      # Nothing about usage or bug reports goes to upstream OpenMausBot services.
+      OMB_OFF_THE_GRID: "1"
       OMB_DAILY_CHECKIN: "0"
     mem_limit: 3g
     healthcheck:

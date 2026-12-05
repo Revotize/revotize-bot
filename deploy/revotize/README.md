@@ -53,6 +53,7 @@ commit or print it). Required keys:
 | `OPENAI_COMPAT_FALLBACK_MODELS` | `z-ai/glm-5.2` | Fallback when the primary fails |
 | `OMB_DEFAULT_ENGINE` | `openai-compat` | New threads use OpenRouter |
 | `OMB_TELEMETRY` / `OMB_DAILY_CHECKIN` | `0` | Off |
+| `OMB_OFF_THE_GRID` | `1` | Nothing about usage or bug reports goes to upstream OpenMausBot services |
 
 `caddy`:
 

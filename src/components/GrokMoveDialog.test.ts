@@ -278,7 +278,7 @@ describe("Move from Grok Bot", () => {
     await tick();
     expect(host.querySelector<HTMLInputElement>('input[aria-label="Link for Grok Bot"]')!.value).toBe(link);
     expect(shown()).toContain("open Connect apps, choose Add a custom connector at the bottom, name it Revotize Bot, paste this as the Server URL, then choose Add plugin");
-    await act(async () => button("Add the MausBot bot in Grok Bot")!.click());
+    await act(async () => button("Add the Revotize Bot bot in Grok Bot")!.click());
     expect(openExternal).toHaveBeenCalledWith("https://x.ai/bot/3i4Tvjckmdk05UwntFeNo");
     expect(host.querySelector("[data-grok-move-arrived]")).toBeNull();
 
@@ -286,7 +286,7 @@ describe("Move from Grok Bot", () => {
     await act(async () => { vi.advanceTimersByTime(3_000); });
     await tick();
     expect(shown()).toContain("Arrived from Grok Bot: Job Search");
-    expect(shown()).toContain("The link stays on until you turn it off in Settings, and it never changes. What your agents send passes through MausBot's own service on the way to this computer and is not kept there.");
+    expect(shown()).toContain("The link stays on until you turn it off in Settings, and it never changes. What your agents send passes through Revotize Bot's own service on the way to this computer and is not kept there.");
     expect(shown()).not.toMatch(/an hour/);
     await act(async () => { vi.advanceTimersByTime(3_000); });
     await tick();

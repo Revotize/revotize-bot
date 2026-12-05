@@ -62,7 +62,7 @@ describe("Settings → AI: MausBot MCP", () => {
   it("is off until turned on, then shows the link, its Copy and where to paste it, and turns off", async () => {
     await render();
     expect(shown()).toContain("Revotize Bot MCP");
-    expect(shown()).toContain("Lets your agents, like Claude Code, Codex, Cursor or Grok Bot, hand tasks to MausBot.");
+    expect(shown()).toContain("Lets your agents, like Claude Code, Codex, Cursor or Grok Bot, hand tasks to Revotize Bot.");
     expect(host.querySelector('input[aria-label="Your MCP link"]')).toBeNull();
     await act(async () => button("Get the link")!.click());
     await tick();

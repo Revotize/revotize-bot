@@ -51,7 +51,7 @@ it("Screen panel on your own server, not lent: what it means and one switch, whi
   await click(toggle());
   expect(lendComputer.set).toHaveBeenCalledWith(null, true);
   expect(toggle()?.getAttribute("aria-checked")).toBe("true");
-  expect(line()).toBe("On: hetzner-1’s bots can use the apps on your screen while MausBot is open here.");
+  expect(line()).toBe("On: hetzner-1’s bots can use the apps on your screen while Revotize Bot is open here.");
   await click(toggle());
   expect(lendComputer.set).toHaveBeenLastCalledWith(null, false);
   expect(toggle()?.getAttribute("aria-checked")).toBe("false");
@@ -67,13 +67,13 @@ it("Screen panel on your own server, lent: on, connecting, paused, and macOS's p
   view = own({ on: true, screen: "permissions" });
   await show(createElement(LendHere));
   expect(toggle()?.getAttribute("aria-checked"), "on, with one step left").toBe("true");
-  expect(line()).toBe("One more step: macOS has to allow MausBot to see and control your screen.");
+  expect(line()).toBe("One more step: macOS has to allow Revotize Bot to see and control your screen.");
   await click(host.querySelector("[data-lend-allow]"));
   expect(lendComputer.allowScreen).toHaveBeenCalledWith(null);
   expect(host.querySelector("[data-lend-allow]"), "gone once the permission is there").toBeNull();
 
   expect(lendLine(own({ on: true }))).toBe("On: connecting to hetzner-1…");
-  expect(lendLine(own({ on: true, paused: true }))).toBe("Paused from the MausBot icon’s menu. Resume it there.");
+  expect(lendLine(own({ on: true, paused: true }))).toBe("Paused from the Revotize Bot icon’s menu. Resume it there.");
   expect(lendLine(own({ on: true, connected: true, screen: "blocked" }))).toContain("computer control is blocked on this computer");
 });
 

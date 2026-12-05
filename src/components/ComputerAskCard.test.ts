@@ -75,7 +75,7 @@ describe("a bot's ask to turn on what it needs from the person's computer", () =
     const markup = panel(ask({ reason: "closed" }));
     expect(markup).toContain("Revotize Bot isn&#x27;t open on your PC. Open it there and Scout carries on.");
     expect(markup).toContain('href="https://www.openmausbot.com/download"');
-    expect(markup).toContain(">Get MausBot</a>");
+    expect(markup).toContain(">Get Revotize Bot</a>");
     expect(markup).not.toContain(">Turn on</button>");
   });
 

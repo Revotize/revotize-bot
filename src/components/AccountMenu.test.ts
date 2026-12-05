@@ -53,5 +53,5 @@ it("what a click or sign-out that didn't go through says, in plain words", () =>
 it("the MausBot Cloud row says Sign in while nobody is signed in here; any other page keeps its name", () => {
   expect(cloudRowLabel({ active: null })).toBe("Sign in");
   expect(cloudRowLabel({ active: { id: "b", email: "b@example.test" } })).toBe("Revotize Bot Cloud");
-  expect(cloudRowLabel(null)).toBe("MausBot Cloud");
+  expect(cloudRowLabel(null)).toBe("Revotize Bot Cloud");
 });

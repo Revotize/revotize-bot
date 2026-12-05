@@ -278,7 +278,7 @@ it("Connect to another computer says how another computer's desktop app is opene
   await type(form.querySelector("[data-own-server-link]"), "192.168.1.30:8799");
   await settle();
   const line = form.querySelector("[data-connect-problem]")?.textContent ?? "";
-  expect(line).toContain("192.168.1.30:8799 is a MausBot desktop app. To open it from here, open Settings → Devices → Add a device on it and choose Computer, then paste the link it makes.");
+  expect(line).toContain("192.168.1.30:8799 is a Revotize Bot desktop app. To open it from here, open Settings → Devices → Add a device on it and choose Computer, then paste the link it makes.");
   expect(line).toContain("My Cloud");
   expect(line).not.toMatch(/can't connect to another|isn't a MausBot server/);
   expect((form.querySelector("[data-own-server-connect]") as HTMLButtonElement).disabled).toBe(true);

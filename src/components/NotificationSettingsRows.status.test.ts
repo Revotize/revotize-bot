@@ -140,7 +140,7 @@ it("in the desktop app, a test the system showed turns the row on, and one it re
 
   bridge.test.mockResolvedValueOnce({ state: "blocked", settings: true, tested: "failed", detail: "Notifications are not allowed for this application" });
   await click("Send a test");
-  expect(container.textContent).toContain("macOS isn't showing MausBot's notifications");
+  expect(container.textContent).toContain("macOS isn't showing Revotize Bot's notifications");
   expect(container.querySelector("[data-notification-detail]")?.textContent).toBe("Notifications are not allowed for this application");
   expect(button("Open System Settings")).toBeDefined();
 });

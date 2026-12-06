@@ -118,4 +118,20 @@ describe("a bot's Live call voice in its voice settings", () => {
     render(openAiLive, atlas, true);
     expect(card()).toBeNull();
   });
+
+  it("lets an admin pick this bot's read-aloud voice on Gemini Live calls, and its own Chatterbox", () => {
+    admin = true;
+    render({ ...openAiLive, provider: "gemini" });
+    const speech = [...card()!.querySelectorAll("select")].find((el) => el.textContent?.includes("Follow the app's setting") || [...el.options].some((o) => o.value === "own-voice"));
+    expect(speech).toBeDefined();
+    speech!.value = "own-voice";
+    flushSync(() => speech!.dispatchEvent(new Event("change", { bubbles: true })));
+    expect(patch).toHaveBeenCalledWith({ callSpeech: "own-voice" });
+
+    const tts = host.querySelector("[data-bot-tts] select") as HTMLSelectElement | null;
+    expect(tts).toBeDefined();
+    tts!.value = "chatterbox";
+    flushSync(() => tts!.dispatchEvent(new Event("change", { bubbles: true })));
+    expect(patch).toHaveBeenLastCalledWith({ ttsProvider: { provider: "chatterbox", baseUrl: "http://kokoro:8880", model: "kokoro" } });
+  });
 });

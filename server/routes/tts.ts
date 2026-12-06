@@ -9,6 +9,7 @@ import * as fish from "../tts/fish.ts";
 import { voiceFailure } from "../tts/errors.ts";
 import * as tts from "../tts/index.ts";
 import { toUtterances, VOICE_FIRST_BLOCK_MAX_CHARS } from "../tts/speech-text.ts";
+import type { TtsOverride } from "../tts/index.ts";
 import { userError, userErrorFields } from "../user-errors.ts";
 import { PASS, type RouteHandler } from "./table.ts";
 
@@ -17,6 +18,12 @@ export const TRANSCRIBE_MAX_BYTES = 12 * 1024 * 1024;
 
 export interface TtsRouteDeps {
   config(): AppConfig;
+  bot?(id: string): { ttsProvider?: TtsOverride } | undefined;
+}
+
+function botTts(deps: TtsRouteDeps, raw: unknown): TtsOverride {
+  if (typeof raw !== "string" || !/^[\w-]{1,120}$/.test(raw)) return undefined;
+  return deps.bot?.(raw)?.ttsProvider;
 }
 
 export function createTtsRoutes(deps: TtsRouteDeps): RouteHandler {
@@ -28,8 +35,9 @@ export function createTtsRoutes(deps: TtsRouteDeps): RouteHandler {
       // Replies speak while they are still being written, from text no stored message has scrubbed yet: held secrets
       // are known only here, so they are masked here. The first block is short so the first sound comes soon.
       const text = redactSecretsInText(String(body.text ?? ""));
+      const override = botTts(deps, body.botId);
       return json(res, 200, {
-        ready: tts.voiceReady(cfg, typeof body.voiceId === "string" ? body.voiceId : undefined),
+        ready: tts.voiceReady(cfg, typeof body.voiceId === "string" ? body.voiceId : undefined, override),
         utterances: toUtterances(text, { firstBlockMaxChars: VOICE_FIRST_BLOCK_MAX_CHARS }),
       });
     }
@@ -39,7 +47,7 @@ export function createTtsRoutes(deps: TtsRouteDeps): RouteHandler {
           query: url.searchParams.get("q")?.slice(0, 200),
           current: url.searchParams.get("current") ?? undefined,
         };
-        return json(res, 200, { voices: await tts.listVoices(cfg, undefined, search) });
+        return json(res, 200, { voices: await tts.listVoices(cfg, undefined, search, botTts(deps, url.searchParams.get("botId"))) });
       } catch (e) {
         return json(res, 200, { voices: [], error: e instanceof Error ? e.message : String(e) });
       }
@@ -67,7 +75,7 @@ export function createTtsRoutes(deps: TtsRouteDeps): RouteHandler {
       const cancel = () => { if (!res.writableEnded) controller.abort(); };
       res.on("close", cancel);
       try {
-        const audio = await tts.speak(cfg, text, typeof body.voiceId === "string" ? body.voiceId : undefined, undefined, controller.signal);
+        const audio = await tts.speak(cfg, text, typeof body.voiceId === "string" ? body.voiceId : undefined, undefined, controller.signal, botTts(deps, body.botId));
         if (controller.signal.aborted) return;
         res.writeHead(200, {
           "content-type": audio.mime,

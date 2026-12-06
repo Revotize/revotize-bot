@@ -10,6 +10,9 @@ browser ── HTTPS ──▶ tailscale serve :8443 ──▶ 127.0.0.1:8096 �
 | File | Purpose |
 | --- | --- |
 | `compose.yaml` | Services `rb` (the bot) and `caddy` (the edge), plus volumes |
+| `compose.kokoro.yaml` | Optional Kokoro sidecar (`kokoro`). No published ports. Off until Vik says go. |
+| `kokoro/` | Sidecar image and the one-time weight-copy steps |
+| `athena/` | Athena bot seed (create after the sidecar is healthy) |
 | `Caddyfile` | Edge config: webhooks, trusted-HTTPS rule, security headers |
 | `image/Dockerfile` | Upstream `openmausbot` image with this fork's build swapped in |
 
@@ -70,6 +73,14 @@ cd deploy/revotize
 docker compose up -d --build
 docker compose ps        # rb should become healthy
 ```
+
+The Kokoro sidecar is **not** in the default compose file. After Vik's go, and after pinging Charlie (CasaOS builds run through the Claude CLI, one session at a time), follow [`kokoro/README.md`](kokoro/README.md) to copy Athena's weights, then:
+
+```sh
+docker compose -f compose.yaml -f compose.kokoro.yaml up -d --build kokoro
+```
+
+Do not publish ports. `rb` reaches it at `http://kokoro:8880`. Then create the Athena bot from [`athena/bot.json`](athena/bot.json). Leave `live.freeTalk` on so Revo and Pirate Analyst stay native Gemini Live.
 
 ## 5. Expose on the tailnet
 

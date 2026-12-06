@@ -108,7 +108,7 @@ export async function synthesizeChatterbox(
   const init: RequestInit = {
     method: "POST",
     headers: { "content-type": "application/json", accept: "audio/wav" },
-    body: JSON.stringify({ model: model?.trim() || DEFAULT_MODEL, input: text, voice: voiceId, response_format: "wav" }),
+    body: JSON.stringify({ model: model?.trim() || DEFAULT_MODEL, input: text, voice: voiceId, response_format: "wav", speed: 1.0 }),
     signal: deadline,
   };
   let res = await request(`${apiRoot(baseUrl)}/audio/speech`, init, "speaking", baseUrl);

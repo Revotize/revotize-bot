@@ -216,7 +216,7 @@ export class Speaker {
     };
     const render = (utterance: string, block: number): Promise<Rendered> => {
       recordBlockTiming(opts.messageId, block, "renderStart");
-      return this.render(utterance, opts.voiceId, controller.signal).then(
+      return this.render(utterance, opts.voiceId, controller.signal, opts.botId).then(
         (blob) => {
           recordBlockTiming(opts.messageId, block, "renderDone");
           return { blob };
@@ -300,7 +300,7 @@ export class Speaker {
         return drained;
       },
       prepare: async (text) => {
-        const utterances = await this.prepare(text, opts.voiceId, controller.signal);
+        const utterances = await this.prepare(text, opts.voiceId, controller.signal, opts.botId);
         recordPrepared(opts.messageId, utterances.length);
         return utterances;
       },
@@ -378,15 +378,15 @@ export class Speaker {
   }
 
   /** Splits text into utterance blocks as a stream's `prepare` does, without taking the speaker. */
-  prepareText(text: string, opts: { voiceId?: string; signal?: AbortSignal } = {}): Promise<string[]> {
-    return localSystemVoiceActive() ? Promise.resolve([text]) : this.prepare(text, opts.voiceId, opts.signal ?? new AbortController().signal);
+  prepareText(text: string, opts: { voiceId?: string; botId?: string; signal?: AbortSignal } = {}): Promise<string[]> {
+    return localSystemVoiceActive() ? Promise.resolve([text]) : this.prepare(text, opts.voiceId, opts.signal ?? new AbortController().signal, opts.botId);
   }
 
-  private async prepare(text: string, voiceId: string | undefined, signal: AbortSignal): Promise<string[]> {
+  private async prepare(text: string, voiceId: string | undefined, signal: AbortSignal, botId?: string): Promise<string[]> {
     const res = await serverFetch("/api/tts/prepare", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ text, voiceId }),
+      body: JSON.stringify({ text, voiceId, ...(botId ? { botId } : {}) }),
       signal,
     });
     const body: TtsPrepareBody = await res.json().catch(() => ({}));
@@ -397,11 +397,11 @@ export class Speaker {
     return body.utterances ?? [];
   }
 
-  private async render(text: string, voiceId: string | undefined, signal: AbortSignal): Promise<Blob> {
+  private async render(text: string, voiceId: string | undefined, signal: AbortSignal, botId?: string): Promise<Blob> {
     const res = await serverFetch("/api/tts/speak", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ text, voiceId }),
+      body: JSON.stringify({ text, voiceId, ...(botId ? { botId } : {}) }),
       signal,
     });
     if (!res.ok) {

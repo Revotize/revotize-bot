@@ -223,6 +223,15 @@ describe("independent bot threads", () => {
     expect(cleared.bots[0]?.liveVoice).toBeUndefined();
   });
 
+  it("a frame without callSpeech or ttsProvider clears this bot's own speech settings", () => {
+    const voiced = reducer(start(), { type: "botPatched", bot: { ...bot, callSpeech: "own-voice", ttsProvider: { provider: "chatterbox", baseUrl: "http://kokoro:8880" } } });
+    expect(voiced.bots[0]?.callSpeech).toBe("own-voice");
+    expect(voiced.bots[0]?.ttsProvider?.provider).toBe("chatterbox");
+    const cleared = reducer(voiced, { type: "botPatched", bot: { ...bot } });
+    expect(cleared.bots[0]?.callSpeech).toBeUndefined();
+    expect(cleared.bots[0]?.ttsProvider).toBeUndefined();
+  });
+
   it("a thread-switch snapshot without liveVoice clears the bot's own call voice", () => {
     const voiced = reducer(start(), { type: "botPatched", bot: { ...bot, liveVoice: "marin" } });
     const full = { ...bot, threadId: "second", activeLeafId: null, tasks: bot.tasks!.slice(1), messages: [] };

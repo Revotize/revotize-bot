@@ -119,7 +119,7 @@ export interface SpeechRouteContext {
   personTurn: boolean;
   folders: BotFolders;
   /** The bot speaking in this thread. */
-  bot: () => { voice?: string; voiceNotes?: boolean };
+  bot: () => { voice?: string; voiceNotes?: boolean; ttsProvider?: import("../tts/index.ts").TtsOverride };
 }
 
 /** This computer's own voices: its default speaks when no voice is chosen. */
@@ -135,9 +135,10 @@ export function createSpeechToolRoutes(deps: { config: () => AppConfig; liveTurn
       ctx.requireActive();
       const cfg = deps.config();
       const bot = ctx.bot();
+      const override = bot.ttsProvider;
       // Advertisement is presentation only: the voice is checked again on every call. Voice notes being off does not stop speech.
-      const voice = voiceReady(cfg, bot.voice)
-        ? { provider: PROVIDER_NAMES[voiceProvider(cfg)], speak: async (text: string, signal: AbortSignal) => say(cfg, text, bot.voice, undefined, signal) }
+      const voice = voiceReady(cfg, bot.voice, override)
+        ? { provider: PROVIDER_NAMES[voiceProvider(cfg, override)], speak: async (text: string, signal: AbortSignal) => say(cfg, text, bot.voice, undefined, signal, override) }
         : system.available() ? { provider: PROVIDER_NAMES.system, speak: (text: string) => system.speak(text) } : null;
       const call = new AbortController();
       ctx.res.once("close", () => { if (!ctx.res.writableEnded) call.abort(); });

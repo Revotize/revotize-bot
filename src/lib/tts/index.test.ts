@@ -105,6 +105,29 @@ describe("Speaker lifecycle", () => {
     expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:voice-test");
   });
 
+  it("passes the speaking bot so the harness can use that bot's own voice service", async () => {
+    const bodies: unknown[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+        bodies.push(JSON.parse(String(init?.body)));
+        return String(input).endsWith("/prepare")
+          ? json({ ready: true, utterances: ["Athena."] })
+          : new Response(new Blob(["wav"]), { status: 200 });
+      }),
+    );
+    const speaker = new Speaker();
+    const speaking = speaker.speak("Athena.", { voiceId: "bf_emma", botId: "athena" });
+    await vi.waitFor(() => expect(FakeAudio.latest).not.toBeNull());
+    FakeAudio.latest!.onended?.();
+    await speaking;
+    expect(bodies).toEqual([
+      { text: "Athena.", voiceId: "bf_emma", botId: "athena" },
+      { text: "Athena.", voiceId: "bf_emma", botId: "athena" },
+    ]);
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:voice-test");
+  });
+
   it.each([
     ["http", "splitter unavailable"],
     ["network", "connection lost"],

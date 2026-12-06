@@ -1,4 +1,5 @@
 import type { LiveHistoryLimits, LiveKeySource, LiveProvider, LiveSettings, WireBot } from "../shared/wire.ts";
+import { verbatimCallSpeech } from "../packages/phone-protocol/src/bot-speech.ts";
 import { saveConfig, syncCredentialEnv, type AppConfig } from "./config.ts";
 import { azureLiveEndpoint, customLiveEndpoint, LIVE_NEEDS_AZURE, LIVE_NEEDS_CUSTOM, LIVE_NEEDS_ELEVENLABS, LIVE_NEEDS_FISH, LIVE_NEEDS_GEMINI, LIVE_NEEDS_KEY, openAiLiveEndpoint, type LiveEndpoint } from "./live-call.ts";
 import { LIVE_STANDBY_IDLE_SECONDS_MAX, LIVE_STANDBY_IDLE_SECONDS_MIN, liveProvider, liveSavePatch, usableLiveKey, type LiveConfig as LiveConfigSection } from "./live-config.ts";
@@ -69,13 +70,13 @@ export function saveLiveSettings(cfg: Pick<AppConfig, "live">, { provider, ...pa
 
 /** What a call start reads, once: its key, endpoint and provider all come from this one reading. `verbatim`: a Gemini call
  * that only hears, with the bot's own read-aloud voice ready to speak its replies. */
-export function liveCallSettings(cfg: AppConfig, bot?: Pick<WireBot, "liveOverride" | "voice">) {
+export function liveCallSettings(cfg: AppConfig, bot?: Pick<WireBot, "liveOverride" | "voice" | "callSpeech" | "ttsProvider">) {
   const override = bot?.liveOverride;
   const effective = override ? { ...cfg, live: { ...cfg.live, provider: override.provider, useCodex: false } } : cfg;
   const agentId = override?.provider === "fish" ? override.fishAgentId : undefined;
   const endpoint = agentId ? { ...fishLiveEndpoint(agentId), fixedAgent: true as const } : liveCallEndpoint(effective);
   const setupProblem = agentId && !endpoint?.model ? "The bot's Fish Audio agent ID is invalid." : liveSetupProblem(effective);
-  const verbatim = endpoint?.provider === "gemini" && effective.live?.freeTalk !== true && voiceReady(cfg, bot?.voice);
+  const verbatim = endpoint?.provider === "gemini" && verbatimCallSpeech(bot?.callSpeech, effective.live?.freeTalk) && voiceReady(cfg, bot?.voice, bot?.ttsProvider);
   return { key: liveCallKey(effective)?.key ?? "", endpoint, setupProblem, verbatim, ...liveSettingsFor(effective) };
 }
 

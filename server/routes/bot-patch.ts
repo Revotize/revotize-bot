@@ -36,6 +36,7 @@ import { phoneAppsFor } from "../phones/access.ts";
 import { profileSnapshot } from "../profile-revision.ts";
 import { recordProfileChange } from "../profile-versions.ts";
 import { memberBotPatchViolation, ownerOrAdmin, requestSource, type RequestAuth } from "../request-auth.ts";
+import { parseBotTtsProvider, parseCallSpeech } from "../bot-speech.ts";
 import { FISH_AGENT_ID } from "../live-fish.ts"; import { defaultBotPatchRefusal, ownsDefaultBot } from "../default-bot.ts";
 import type { RoutineManager } from "../routines.ts";
 import type { SessionRegistry } from "../sessions.ts";
@@ -339,6 +340,16 @@ export function createBotPatchRoutes(deps: BotPatchRouteDeps): RouteHandler {
         const parsed = liveOverrideSchema.safeParse(body.liveOverride);
         if (!parsed.success) return json(res, 400, { error: "Select OpenAI or Fish Audio Live 3, with an optional Fish agent ID." });
         patch.liveOverride = parsed.data ?? undefined;
+      }
+      if (body.callSpeech !== undefined) {
+        const parsed = parseCallSpeech(body.callSpeech);
+        if (!parsed.ok) return json(res, 400, { error: parsed.error });
+        patch.callSpeech = parsed.value;
+      }
+      if (body.ttsProvider !== undefined) {
+        const parsed = parseBotTtsProvider(body.ttsProvider);
+        if (!parsed.ok) return json(res, 400, { error: parsed.error });
+        patch.ttsProvider = parsed.value;
       }
       // Spends the Cloud plan's monthly X research calls: an admin decision too.
       if (body.xResearch !== undefined) {

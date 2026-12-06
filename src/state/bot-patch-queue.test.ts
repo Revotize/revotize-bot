@@ -165,6 +165,8 @@ describe("bot patch queue", () => {
           connectorScopes: patch.connectorScopes ?? undefined,
           phoneApps: patch.phoneApps ?? undefined,
           liveOverride: patch.liveOverride ?? undefined,
+          callSpeech: patch.callSpeech ?? undefined,
+          ttsProvider: patch.ttsProvider ?? undefined,
           defaultBot: patch.defaultBot ?? undefined,
         });
       },

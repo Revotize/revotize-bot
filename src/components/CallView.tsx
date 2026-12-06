@@ -14,6 +14,7 @@ import { callKey, currentCall, deferCallCleanup, endCall, newSince, startCall, u
 import { useCallLevel } from "@/lib/call-level";
 import { CALL_MODES, callModeHint, effectiveCallMode, setCallMode, useCallMode, type CallMode } from "@/lib/call-mode";
 import { chineseConsent, NO, YES } from "../../shared/call-consent";
+import { verbatimCallSpeech } from "../../shared/wire";
 import { dismissStartPrompt, hangUpLiveCall, isLiveCallRunning, startLiveCall, useLiveMedia } from "@/lib/live-call-media";
 import { t } from "@/lib/i18n";
 import { speaker } from "@/lib/tts";
@@ -70,6 +71,7 @@ export function CallButton({ bot, placement = "header", fill, ink, inverse, mode
       targetName={bot.name}
       threadId={bot.threadId}
       liveOverride={bot.liveOverride?.provider}
+      callSpeech={bot.callSpeech}
       voices={[bot.voice]}
       setupBotId={bot.id}
       requireExplicitVoices={false}
@@ -84,6 +86,7 @@ export function CallTargetButton({
   targetName,
   threadId,
   liveOverride,
+  callSpeech,
   voices,
   setupBotId,
   requireExplicitVoices,
@@ -104,6 +107,7 @@ export function CallTargetButton({
   targetName: string;
   threadId?: string;
   liveOverride?: NonNullable<Bot["liveOverride"]>["provider"];
+  callSpeech?: Bot["callSpeech"];
   voices: Array<string | undefined>;
   setupBotId?: string;
   requireExplicitVoices: boolean;
@@ -222,7 +226,8 @@ export function CallTargetButton({
         const saved = await flushBotPatches?.(targetId);
         if (pending.waiting === request) pending.waiting = 0;
         const provider = (saved ? saved.liveOverride?.provider : liveOverride) ?? config?.live?.provider;
-        const verbatim = provider === "gemini" && config?.live?.freeTalk !== true ? { verbatim: { voiceId: voices[0], playbackRate: config?.tts?.playbackRate } } : {};
+        const speech = saved ? saved.callSpeech : callSpeech;
+        const verbatim = provider === "gemini" && verbatimCallSpeech(speech, config?.live?.freeTalk) ? { verbatim: { voiceId: voices[0], playbackRate: config?.tts?.playbackRate } } : {};
         if (pending.request === request) void startLiveCall({ botId: targetId, threadId: thread, provider, ...verbatim });
       };
       pending.waiting = request;

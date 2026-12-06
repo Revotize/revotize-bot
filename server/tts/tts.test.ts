@@ -640,6 +640,8 @@ describe("Chatterbox (local server)", () => {
     expect(voiceConfigured(cfg(chatCfg({ baseUrl: stubBase, voice: "alex" })))).toBe(true);
     expect(voiceReady(cfg(chatCfg({ baseUrl: stubBase })), "alex")).toBe(true);
     expect(voiceReady(cfg(chatCfg({ voice: "alex" })), "alex")).toBe(false);
+    expect(voiceReady(cfg({ provider: "gemini" }), "bf_emma", { provider: "chatterbox", baseUrl: stubBase })).toBe(true);
+    expect(voiceReady(cfg({ provider: "gemini", geminiKey: "g" }), "bf_emma")).toBe(false);
     const described = describeVoice(cfg(chatCfg({ baseUrl: stubBase, model: "turbo-en", voice: "alex" })));
     expect(described).toEqual({
       configured: true,
@@ -667,6 +669,7 @@ describe("Chatterbox (local server)", () => {
       input: "hello there",
       voice: "alex",
       response_format: "wav",
+      speed: 1.0,
     });
     expect(call.headers["xi-api-key"]).toBeUndefined();
     expect(call.url).not.toContain("key");

@@ -133,7 +133,7 @@ describe("the generate_speech route", () => {
   it("speaks with the bot's own voice on the person's provider", async () => {
     const r = route(ELEVENLABS, { voice: "bot-voice" });
     expect(await r.call()).toEqual({ status: 201, body: { text: "Saved hello.wav (0.50 s), spoken with your ElevenLabs voice." } });
-    expect(r.speak).toHaveBeenCalledWith(ELEVENLABS, "Hello.", "bot-voice", undefined, expect.any(AbortSignal));
+    expect(r.speak).toHaveBeenCalledWith(ELEVENLABS, "Hello.", "bot-voice", undefined, expect.any(AbortSignal), undefined);
     expect(existsSync(join(r.folder, "hello.wav"))).toBe(true);
   });
 
@@ -150,7 +150,7 @@ describe("the generate_speech route", () => {
   it("speaks with the bot's voice even with its voice notes off: those gate send_voice_note only", async () => {
     const r = route(ELEVENLABS, { voiceNotes: false });
     expect(await r.call()).toMatchObject({ status: 201 });
-    expect(r.speak).toHaveBeenCalledWith(ELEVENLABS, "Hello.", undefined, undefined, expect.any(AbortSignal));
+    expect(r.speak).toHaveBeenCalledWith(ELEVENLABS, "Hello.", undefined, undefined, expect.any(AbortSignal), undefined);
   });
 
   it("leaves other requests to the next route", async () => {

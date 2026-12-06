@@ -57,6 +57,8 @@ export type BotPatch = Partial<
   connectorScopes?: Bot["connectorScopes"] | null;
   phoneApps?: Bot["phoneApps"] | null;
   liveOverride?: Bot["liveOverride"] | null;
+  callSpeech?: Bot["callSpeech"] | null;
+  ttsProvider?: Bot["ttsProvider"] | null;
   acknowledgeLocalAuto?: boolean;
   acknowledgePeerScope?: boolean;
 };

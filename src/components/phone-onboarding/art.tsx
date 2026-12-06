@@ -1,293 +1,272 @@
 import { useId, type CSSProperties, type ReactNode } from "react";
+import { blobPath } from "./blob-path";
 import { useBlink } from "./motion";
-import type { CrewKind, MascotTint } from "./crew";
+import type { MascotGradient } from "./home-items";
 
-export type Mood = "idle" | "happy" | "sleepy" | "curious";
-
-const INK = "#241B2F";
-const EYE_WHITE = "#FFFDF8";
-const VISOR_GLOW = "#C9FFF2";
-const CLIP = "#5B3DF5";
-const LEAF: readonly [string, string] = ["#2F8F5B", "#7CCF8E"];
-
-/** A rectangle with its own radius at each corner: top-left, top-right, bottom-right, bottom-left. */
-function roundedRect(x: number, y: number, w: number, h: number, [tl, tr, br, bl]: readonly [number, number, number, number]): string {
-  return `M${x + tl} ${y}H${x + w - tr}Q${x + w} ${y} ${x + w} ${y + tr}V${y + h - br}Q${x + w} ${y + h} ${x + w - br} ${y + h}H${x + bl}Q${x} ${y + h} ${x} ${y + h - bl}V${y + tl}Q${x} ${y} ${x + tl} ${y}Z`;
-}
-
-interface Build {
-  body: string;
-  /** Where the arms hang from: left x, right x, shoulder y, arm length. */
-  arms: readonly [number, number, number, number];
-  feet: readonly [number, number];
-  floor: number;
-  width: number;
-}
-
-const BUILD: Record<CrewKind, Build> = {
-  pip: { body: roundedRect(32, 38, 56, 96, [28, 28, 26, 26]), arms: [30, 90, 88, 24], feet: [48, 72], floor: 146, width: 56 },
-  dot: { body: roundedRect(18, 64, 84, 70, [34, 38, 28, 30]), arms: [16, 104, 96, 18], feet: [42, 78], floor: 146, width: 84 },
-  mo: { body: roundedRect(26, 54, 68, 80, [22, 22, 24, 24]), arms: [24, 96, 96, 22], feet: [46, 74], floor: 146, width: 68 },
-  kip: { body: roundedRect(30, 48, 62, 86, [31, 24, 28, 33]), arms: [28, 94, 92, 22], feet: [48, 74], floor: 146, width: 62 },
-  zu: { body: roundedRect(32, 70, 56, 64, [20, 20, 22, 22]), arms: [30, 90, 102, 18], feet: [48, 72], floor: 146, width: 56 },
-};
-
-/** Fine light specks inside a shape. */
-function Grain({ id }: { id: string }) {
+/** Fine light specks inside a shape, the grain of a riso print. */
+function Grain({ id, strength = 0.5 }: { id: string; strength?: number }) {
   return (
     <filter id={id} x="0" y="0" width="100%" height="100%" colorInterpolationFilters="sRGB">
-      <feTurbulence type="fractalNoise" baseFrequency="1.4" numOctaves="2" seed="11" stitchTiles="stitch" result="noise" />
-      <feColorMatrix in="noise" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.7 -0.36" result="specks" />
+      <feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="2" seed="7" stitchTiles="stitch" result="noise" />
+      <feColorMatrix in="noise" type="matrix" values={`0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 ${2.6 * strength} ${-1.25 * strength}`} result="specks" />
       <feComposite in="specks" in2="SourceGraphic" operator="in" result="inside" />
       <feMerge><feMergeNode in="SourceGraphic" /><feMergeNode in="inside" /></feMerge>
     </filter>
   );
 }
 
-/** The body's finish: lit from the upper right, a hard window glint, a rim of light along the lower left edge. */
-function Body({ d, tint, id }: { d: string; tint: MascotTint; id: string }) {
+/** A glossy, grainy body: a two-stop gradient, a soft highlight up and to the left, a shade down and to the right. */
+function GlossyBody({ d, gradient, highlight = [0.32, 0.26], grain = 0.5, angle = 135, shine = 0.55, shade = 0.1 }: { d: string; gradient: MascotGradient; highlight?: [number, number]; grain?: number; angle?: number; shine?: number; shade?: number }) {
+  const id = useId().replace(/:/g, "");
+  const rad = (angle * Math.PI) / 180;
   return (
     <>
       <defs>
-        <linearGradient id={`${id}b`} x1="0.9" y1="0" x2="0.1" y2="1">
-          <stop offset="0" stopColor={tint[2]} />
-          <stop offset="0.5" stopColor={tint[1]} />
-          <stop offset="1" stopColor={tint[1]} />
+        <linearGradient id={`${id}b`} x1={0.5 - Math.cos(rad) / 2} y1={0.5 - Math.sin(rad) / 2} x2={0.5 + Math.cos(rad) / 2} y2={0.5 + Math.sin(rad) / 2}>
+          <stop offset="0" stopColor={gradient[0]} />
+          <stop offset="1" stopColor={gradient[1]} />
         </linearGradient>
-        <radialGradient id={`${id}s`} cx="0.15" cy="1" r="0.75">
-          <stop offset="0" stopColor={tint[0]} stopOpacity="0.5" />
-          <stop offset="1" stopColor={tint[0]} stopOpacity="0" />
-        </radialGradient>
-        <linearGradient id={`${id}r`} x1="0" y1="1" x2="0.7" y2="0.3">
-          <stop offset="0" stopColor="#fff" stopOpacity="0.85" />
-          <stop offset="0.5" stopColor="#fff" stopOpacity="0.15" />
+        <radialGradient id={`${id}h`} cx={highlight[0]} cy={highlight[1]} r="0.55">
+          <stop offset="0" stopColor="#fff" stopOpacity={shine} />
+          <stop offset="0.55" stopColor="#fff" stopOpacity={shine * 0.22} />
           <stop offset="1" stopColor="#fff" stopOpacity="0" />
-        </linearGradient>
-        <clipPath id={`${id}c`}><path d={d} /></clipPath>
-        <Grain id={`${id}g`} />
+        </radialGradient>
+        <radialGradient id={`${id}s`} cx="0.72" cy="0.82" r="0.6">
+          <stop offset="0" stopColor="#000" stopOpacity={shade} />
+          <stop offset="1" stopColor="#000" stopOpacity="0" />
+        </radialGradient>
+        <Grain id={`${id}g`} strength={grain} />
       </defs>
       <g filter={`url(#${id}g)`}>
         <path d={d} fill={`url(#${id}b)`} />
         <path d={d} fill={`url(#${id}s)`} />
+        <path d={d} fill={`url(#${id}h)`} />
       </g>
-      <path d={d} fill="none" stroke={`url(#${id}r)`} strokeWidth="5" clipPath={`url(#${id}c)`} />
-      <path d={d} fill="none" stroke={tint[0]} strokeOpacity="0.28" strokeWidth="1.4" />
     </>
   );
 }
 
-function Glint({ x, y, h }: { x: number; y: number; h: number }) {
+type EyeKind = "capsule" | "round";
+
+/** White eyes that blink: rounded capsules, or the hero's round ones. */
+function Eyes({ kind, at, size, tilt = 0, blink }: { kind: EyeKind; at: ReadonlyArray<readonly [number, number]>; size: number; tilt?: number; blink: boolean }) {
+  const shut = useBlink(blink);
+  const w = kind === "capsule" ? size * 0.42 : size, h = size;
   return (
-    <g opacity="0.9">
-      <rect x={x} y={y} width="5" height={h} rx="2.5" fill="#fff" transform={`rotate(18 ${x} ${y})`} />
-      <rect x={x - 7} y={y + 2} width="3" height={h * 0.45} rx="1.5" fill="#fff" opacity="0.7" transform={`rotate(18 ${x} ${y})`} />
+    <g className="rv-eyes" data-shut={shut || undefined}>
+      {at.map(([x, y], i) => (
+        <g key={i} transform={`rotate(${tilt} ${x} ${y})`}>
+          <rect x={x - w / 2} y={y - h / 2 + 2} width={w} height={h} rx={w / 2} fill="#000" opacity="0.08" />
+          <rect className="rv-eye" x={x - w / 2} y={y - h / 2} width={w} height={h} rx={w / 2} fill="#FFFDF9" />
+        </g>
+      ))}
     </g>
   );
 }
 
-const arc = (x: number, y: number, w: number, lift: number) => `M${x - w / 2} ${y}q${w / 2} ${-lift} ${w} 0`;
+const svgStyle = (shadow: string, extra?: CSSProperties): CSSProperties => ({ filter: `drop-shadow(0 14px 18px ${shadow})`, overflow: "visible", ...extra });
 
-/** Two ink dots or arcs: kip's and zu's eyes. `wink` keeps one eye shut. */
-function DotEyes({ at, mood, look, wink }: { at: readonly [number, number][]; mood: Mood; look: readonly [number, number]; wink?: boolean }) {
+/** The welcome's big orange blob: it bleeds off the top left and looks at you with two round eyes. */
+export function HeroBlob({ motion, className }: { motion: boolean; className?: string }) {
+  const d = blobPath({ cx: 200, cy: 190, radius: 186, points: 40, waves: [
+    { freq: 1, amp: 0.07, phase: 0.3 }, { freq: 2, amp: 0.13, phase: 2.6 }, { freq: 3, amp: 0.06, phase: 1.0 }, { freq: 5, amp: 0.02, phase: 1.3 },
+  ] });
   return (
-    <>
-      {at.map(([x, y], i) => {
-        const shut = mood === "happy" || (wink && i === 1 && mood !== "curious");
-        if (shut) return <path key={i} d={arc(x, y + 1, 10, 8)} stroke={INK} strokeWidth="3" fill="none" strokeLinecap="round" />;
-        if (mood === "sleepy") return <path key={i} d={`M${x - 5} ${y + 1}q5 3 10 0`} stroke={INK} strokeWidth="3" fill="none" strokeLinecap="round" />;
-        return (
-          <g key={i} className="rv-eye">
-            <ellipse cx={x + look[0] * 2} cy={y + look[1] * 2} rx="4.4" ry="5" fill={INK} />
-            <circle cx={x + look[0] * 2 + 1.4} cy={y + look[1] * 2 - 1.8} r="1.4" fill="#fff" />
-          </g>
-        );
-      })}
-    </>
+    <svg viewBox="0 0 400 400" className={className} aria-hidden="true" style={{ overflow: "visible" }}>
+      <GlossyBody d={d} gradient={["#FF7A1F", "#FFCB80"]} highlight={[0.42, 0.36]} grain={0.45} angle={55} shine={0.3} shade={0} />
+      <Eyes kind="round" at={[[176, 178], [240, 178]]} size={30} blink={motion} />
+    </svg>
   );
 }
 
-/** White eyes with ink pupils; `lid` draws mo's heavy lids in the body's shade. */
-function RoundEyes({ at, r, mood, look, lid }: { at: readonly [number, number][]; r: number; mood: Mood; look: readonly [number, number]; lid?: string }) {
+const FLOWER = blobPath({ cx: 100, cy: 100, radius: 76, points: 64, waves: [{ freq: 4, amp: 0.11, phase: 0.4 }, { freq: 2, amp: 0.03, phase: 1 }] });
+const CLOUD = blobPath({ cx: 100, cy: 100, radius: 76, points: 64, waves: [{ freq: 3, amp: 0.1, phase: 2.2 }, { freq: 5, amp: 0.05, phase: 0.3 }, { freq: 1, amp: 0.04, phase: 1 }] });
+const CIRCLE = "M100 12a88 88 0 1 1 0 176a88 88 0 1 1 0-176Z";
+const SQUIRCLE = blobPath({ cx: 100, cy: 100, radius: 70, points: 64, waves: [{ freq: 4, amp: 0.07, phase: Math.PI / 2 }] });
+
+export type WelcomeShape = "flower" | "circle" | "cloud";
+const SHAPES: Record<WelcomeShape, string> = { flower: FLOWER, circle: CIRCLE, cloud: CLOUD };
+
+/** One of the welcome's three friends, with capsule eyes. */
+export function WelcomeMascot({ shape, gradient, tilt = 0, motion, style, className }: { shape: WelcomeShape; gradient: MascotGradient; tilt?: number; motion: boolean; style?: CSSProperties; className?: string }) {
+  const eyes = shape === "circle" ? [[78, 104], [122, 104]] as const : [[80, 104], [118, 100]] as const;
   return (
-    <>
-      {at.map(([x, y], i) => {
-        if (mood === "happy") return <path key={i} d={arc(x, y + 2, r * 1.6, r * 1.1)} stroke={INK} strokeWidth="3.2" fill="none" strokeLinecap="round" />;
-        const lidDrop = mood === "sleepy" ? 0.25 : lid ? -0.15 : null;
-        return (
-          <g key={i} className="rv-eye">
-            <circle cx={x} cy={y} r={r} fill={EYE_WHITE} />
-            <circle cx={x + look[0] * r * 0.38} cy={y + look[1] * r * 0.38 + (lid ? r * 0.18 : 0)} r={r * 0.52} fill={INK} />
-            <circle cx={x + look[0] * r * 0.38 + r * 0.2} cy={y + look[1] * r * 0.38 - r * 0.16} r={r * 0.16} fill="#fff" />
-            {lidDrop !== null && <path d={`M${x - r - 1} ${y + r * lidDrop}A${r + 1} ${r + 1} 0 0 1 ${x + r + 1} ${y + r * lidDrop}Z`} fill={lid ?? INK} />}
-          </g>
-        );
-      })}
-    </>
+    <svg viewBox="0 0 200 200" className={className} aria-hidden="true" style={svgStyle(`${gradient[0]}55`, style)}>
+      <GlossyBody d={SHAPES[shape]} gradient={gradient} angle={shape === "circle" ? 75 : 120} />
+      <Eyes kind="capsule" at={eyes} size={48} tilt={tilt} blink={motion} />
+    </svg>
   );
 }
 
-function Face({ kind, mood, look, tint }: { kind: CrewKind; mood: Mood; look: readonly [number, number]; tint: MascotTint }) {
-  const happy = mood === "happy";
-  switch (kind) {
-    case "pip":
-      return (
-        <>
-          <rect x="38" y="62" width="44" height="22" rx="11" fill={INK} />
-          <rect x="41" y="64" width="20" height="5" rx="2.5" fill="#fff" opacity="0.16" />
-          <g className="rv-eye">
-            {[50, 70].map((x) => happy
-              ? <path key={x} d={arc(x, 76, 9, 7)} stroke={VISOR_GLOW} strokeWidth="3" fill="none" strokeLinecap="round" />
-              : <rect key={x} x={x - 3 + look[0] * 3} y={(mood === "sleepy" ? 72 : 68) + look[1] * 2} width="6" height={mood === "sleepy" ? 3.5 : 11} rx="3" fill={VISOR_GLOW} />)}
-          </g>
-          <path d={happy ? "M52 96q8 9 16 0Z" : "M54 97q6 4 12 0"} stroke={INK} strokeWidth="2.6" fill={happy ? INK : "none"} strokeLinecap="round" strokeLinejoin="round" />
-        </>
-      );
-    case "dot":
-      return (
-        <>
-          {happy
-            ? <path d={arc(60, 96, 24, 15)} stroke={INK} strokeWidth="3.6" fill="none" strokeLinecap="round" />
-            : (
-              <g className="rv-eye">
-                <circle cx="60" cy="93" r="15" fill={EYE_WHITE} />
-                <circle cx={60 + look[0] * 5} cy={95 + look[1] * 5} r="7.5" fill={INK} />
-                <circle cx={63 + look[0] * 5} cy={91 + look[1] * 5} r="2.4" fill="#fff" />
-                {mood === "sleepy" && <path d="M44 94A16 16 0 0 1 76 94Z" fill={tint[0]} />}
-              </g>
-            )}
-          {happy ? <path d="M53 117q7 8 14 0Z" fill={INK} /> : <ellipse cx="60" cy="119" rx="3.4" ry={mood === "curious" ? 4.6 : 3.6} fill={INK} />}
-        </>
-      );
-    case "mo":
-      return (
-        <>
-          <RoundEyes at={[[47, 88], [73, 88]]} r={8.5} mood={mood} look={look} lid={mood === "curious" ? undefined : tint[0]} />
-          <path d={happy ? "M52 106q8 9 16 0" : "M52 107q4 4 8 0q4 4 8 0"} stroke={INK} strokeWidth="2.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-        </>
-      );
-    case "kip":
-      return (
-        <>
-          <ellipse cx="42" cy="96" rx="6" ry="3.6" fill="#FF6F8E" opacity="0.35" />
-          <ellipse cx="80" cy="96" rx="6" ry="3.6" fill="#FF6F8E" opacity="0.35" />
-          <DotEyes at={[[49, 84], [72, 84]]} mood={mood} look={look} />
-          <path d={happy ? "M50 97q11 13 22 0Z" : "M52 98q9 8 18 0"} stroke={INK} strokeWidth="2.8" fill={happy ? INK : "none"} strokeLinecap="round" strokeLinejoin="round" />
-        </>
-      );
-    case "zu":
-      return (
-        <>
-          <DotEyes at={[[49, 96], [71, 96]]} mood={mood} look={look} wink />
-          <path d={happy ? "M53 109q7 8 14 0" : "M54 110q3 3 6 0q3 3 6 0"} stroke={INK} strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-        </>
-      );
-  }
-}
-
-function Accessory({ kind, tint, id }: { kind: CrewKind; tint: MascotTint; id: string }) {
-  switch (kind) {
-    case "pip":
-      return (
-        <g className="rv-acc">
-          <defs>
-            <radialGradient id={`${id}tip`}><stop offset="0" stopColor="#FFF6B8" /><stop offset="0.45" stopColor="#FFE066" /><stop offset="1" stopColor="#FFE066" stopOpacity="0" /></radialGradient>
-          </defs>
-          <path d="M60 39C60 30 57 24 60 17" stroke={tint[0]} strokeWidth="3" fill="none" strokeLinecap="round" />
-          <circle className="rv-tip" cx="60" cy="13" r="11" fill={`url(#${id}tip)`} />
-          <circle cx="60" cy="13" r="4.6" fill="#FFE066" stroke="#E0A800" strokeWidth="1" />
-        </g>
-      );
-    case "dot":
-      return (
-        <g className="rv-acc">
-          <path d="M60 65C60 58 61 53 64 49" stroke={LEAF[0]} strokeWidth="3" fill="none" strokeLinecap="round" />
-          <path d="M63 50C66 38 78 34 88 38C84 48 74 54 63 50Z" fill={LEAF[1]} stroke={LEAF[0]} strokeWidth="1.6" />
-          <path d="M66 48C72 44 78 41 84 40" stroke={LEAF[0]} strokeWidth="1.2" fill="none" strokeLinecap="round" />
-        </g>
-      );
-    case "mo":
-      return (
-        <g className="rv-acc">
-          <rect x="28" y="44" width="16" height="22" rx="7" fill={tint[1]} stroke={tint[0]} strokeOpacity="0.35" transform="rotate(-14 36 55)" />
-          <rect x="76" y="44" width="16" height="22" rx="7" fill={tint[1]} stroke={tint[0]} strokeOpacity="0.35" transform="rotate(14 84 55)" />
-          <rect x="32" y="49" width="8" height="12" rx="4" fill={tint[2]} transform="rotate(-14 36 55)" />
-          <rect x="80" y="49" width="8" height="12" rx="4" fill={tint[2]} transform="rotate(14 84 55)" />
-        </g>
-      );
-    case "kip":
-      return (
-        <g className="rv-acc">
-          <path d="M58 49C54 41 60 34 67 38" stroke={tint[0]} strokeWidth="3" fill="none" strokeLinecap="round" />
-          <g transform="rotate(-30 76 56)">
-            <rect x="65" y="52" width="22" height="8" rx="4" fill={CLIP} />
-            <rect x="68" y="53.5" width="9" height="2.4" rx="1.2" fill="#fff" opacity="0.5" />
-          </g>
-        </g>
-      );
-    case "zu":
-      return (
-        <g className="rv-acc">
-          <path d="M47 71L40 52M73 71L80 52" stroke={tint[0]} strokeWidth="3" strokeLinecap="round" />
-          <circle className="rv-tip" cx="40" cy="50" r="5" fill="#FF9C82" stroke={INK} strokeOpacity="0.2" />
-          <circle className="rv-tip" cx="80" cy="50" r="5" fill="#7BD6AA" stroke={INK} strokeOpacity="0.2" />
-        </g>
-      );
-  }
-}
-
-export interface MascotProps {
-  kind: CrewKind;
-  tint: MascotTint;
-  mood?: Mood;
-  /** Where the eyes look, each axis -1 to 1. */
-  look?: readonly [number, number];
-  blink?: boolean;
-  wave?: boolean;
-  className?: string;
-  style?: CSSProperties;
-}
-
-/** One of the crew: a rounded body on stubby feet, tiny arms, a face and one accessory. */
-export function Mascot({ kind, tint, mood = "idle", look = [0, 0], blink = false, wave = false, className, style }: MascotProps) {
-  const id = useId().replace(/:/g, "");
-  const shut = useBlink(blink && mood !== "happy");
-  const build = BUILD[kind];
-  const [left, right, shoulder, length] = build.arms;
-  const curious = mood === "curious" ? look : mood === "sleepy" ? [0, 0.3] as const : look;
+/** The small teal friend over "Setting up". */
+export function TealSquircle({ motion, className }: { motion: boolean; className?: string }) {
   return (
-    <svg viewBox="0 0 120 150" aria-hidden="true" className={className} data-wave={wave || undefined} style={{ overflow: "visible", ...style }}>
-      <ellipse cx="60" cy={build.floor + 1} rx={build.width / 2 + 6} ry="4.5" fill={INK} opacity="0.13" />
-      <g className="rv-limbs">
-        {build.feet.map((x) => <rect key={x} x={x - 8} y={build.floor - 16} width="16" height="16" rx="7" fill={tint[0]} />)}
-        <g transform={`rotate(14 ${left} ${shoulder})`}><rect className="rv-arm rv-arm-l" x={left - 6} y={shoulder} width="12" height={length} rx="6" fill={tint[0]} /></g>
-        <g transform={`rotate(-14 ${right} ${shoulder})`}><rect className="rv-arm rv-arm-r" x={right - 6} y={shoulder} width="12" height={length} rx="6" fill={tint[0]} /></g>
+    <svg viewBox="0 0 200 200" className={className} aria-hidden="true" style={svgStyle("#2EC4A655")}>
+      <g transform="rotate(-12 100 100)">
+        <GlossyBody d={SQUIRCLE} gradient={["#3BA7E8", "#2ED1A2"]} angle={45} />
+        <Eyes kind="round" at={[[88, 98], [112, 98]]} size={9} blink={motion} />
       </g>
-      <Accessory kind={kind} tint={tint} id={id} />
-      <g className="rv-body"><Body d={build.body} tint={tint} id={id} /></g>
-      <Glint x={kind === "dot" ? 88 : 76} y={kind === "dot" ? 72 : kind === "zu" ? 76 : 50} h={kind === "zu" ? 10 : 14} />
-      <g className="rv-face" data-shut={shut || undefined}><Face kind={kind} mood={mood} look={curious} tint={tint} /></g>
     </svg>
   );
 }
 
-/** A four-point sparkle. */
-export function Sparkle({ className, style, color = INK }: { className?: string; style?: CSSProperties; color?: string }) {
+const FLAME = "M50 160C36 140 34 100 44 64C47 54 56 52 62 61C67 68 71 66 74 57C80 41 88 31 97 28C104 26 108 33 109 41C111 52 118 53 124 45C131 36 141 34 147 40C151 44 151 50 149 56C163 72 169 102 165 130C161 160 142 173 106 173L80 173C66 173 56 169 50 160Z";
+
+/** Home's mascot: a white flame-shaped friend inside its bot's colour, looking out with two eyes of that colour. */
+export function FlameMascot({ gradient, motion }: { gradient: MascotGradient; motion: boolean }) {
+  const id = useId().replace(/:/g, "");
+  const shut = useBlink(motion);
   return (
-    <svg viewBox="0 0 20 20" aria-hidden="true" className={className} style={style}>
-      <path d="M10 0C11 6 14 9 20 10C14 11 11 14 10 20C9 14 6 11 0 10C6 9 9 6 10 0Z" fill={color} />
+    <svg viewBox="0 0 200 200" aria-hidden="true" className="rv-flame">
+      <defs>
+        <linearGradient id={`${id}e`} x1="0" y1="0" x2="0.3" y2="1">
+          <stop offset="0" stopColor={gradient[0]} />
+          <stop offset="1" stopColor={gradient[1]} />
+        </linearGradient>
+        <filter id={`${id}glow`} x="-20%" y="-20%" width="140%" height="140%">
+          <feGaussianBlur in="SourceAlpha" stdDeviation="5" />
+          <feOffset dy="3" />
+          <feComponentTransfer><feFuncA type="linear" slope="0.18" /></feComponentTransfer>
+          <feMerge><feMergeNode /><feMergeNode in="SourceGraphic" /></feMerge>
+        </filter>
+      </defs>
+      <path d={FLAME} fill="#FFFFFF" filter={`url(#${id}glow)`} />
+      <g className="rv-eyes" data-shut={shut || undefined}>
+        <path className="rv-eye" d="M100 98C110 96 116 108 115 122C114 137 106 144 98 141C90 138 88 126 90 113C91 104 94 99 100 98Z" fill={`url(#${id}e)`} />
+        <path className="rv-eye" d="M137 94C146 93 151 104 150 118C149 132 142 139 135 136C128 133 126 122 128 110C129 101 131 95 137 94Z" fill={`url(#${id}e)`} />
+      </g>
     </svg>
   );
 }
 
-/** Rings of signal, the way an antenna draws them. */
-export function Signal({ className, style }: { className?: string; style?: CSSProperties }) {
+/** A googly eye: white ball, dark pupil, a glint. */
+function Googly({ x, y, r, look = [0.25, 0.2] }: { x: number; y: number; r: number; look?: [number, number] }) {
   return (
-    <svg viewBox="0 0 60 30" aria-hidden="true" className={className} style={style}>
-      {[10, 19, 28].map((r, i) => <path key={r} className={`rv-ring rv-ring-${i}`} d={`M${30 - r} 30A${r} ${r} 0 0 1 ${30 + r} 30`} fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" />)}
+    <g className="rv-eye">
+      <circle cx={x} cy={y} r={r} fill="#fff" />
+      <circle cx={x + r * look[0]} cy={y + r * look[1]} r={r * 0.62} fill="#141414" />
+      <circle cx={x + r * look[0] - r * 0.22} cy={y + r * look[1] - r * 0.24} r={r * 0.18} fill="#fff" />
+    </g>
+  );
+}
+
+function Critter({ children, className, style }: { children: ReactNode; className?: string; style?: CSSProperties }) {
+  return <svg viewBox="0 0 120 120" aria-hidden="true" className={className} style={{ overflow: "visible", ...style }}>{children}</svg>;
+}
+
+/** The Setting up crowd: a rainbow, a bunny, a puff flower, a round green guy, a swirl, a bean and a scribble. */
+export function CritterCrowd({ motion }: { motion: boolean }) {
+  const id = useId().replace(/:/g, "");
+  const blink = useBlink(motion);
+  const arcs = ["#4D8DFF", "#3CC7F2", "#5BD86A", "#FFD447", "#FF8A3D"];
+  return (
+    <div className="rv-crowd" data-shut={blink || undefined}>
+      <Critter className="rv-c rv-c-wiggle">
+        <path d="M8 70C18 50 26 50 32 66C38 82 46 82 52 62C58 42 66 42 72 60C78 78 86 76 94 56" fill="none" stroke="#141414" strokeWidth="9" strokeLinecap="round" />
+      </Critter>
+      <Critter className="rv-c rv-c-bean">
+        <GlossyBody d={blobPath({ cx: 60, cy: 64, radius: 44, waves: [{ freq: 2, amp: 0.18, phase: 0.4 }, { freq: 3, amp: 0.05, phase: 1 }] })} gradient={["#43B83C", "#A5E05A"]} />
+        <Googly x={70} y={70} r={8} /><Googly x={88} y={66} r={8} />
+      </Critter>
+      <Critter className="rv-c rv-c-flower">
+        <GlossyBody d={blobPath({ cx: 60, cy: 56, radius: 42, waves: [{ freq: 6, amp: 0.1, phase: 0 }] })} gradient={["#FFB46B", "#F8A5E0"]} angle={90} />
+        <path d="M50 92C48 102 52 108 48 116M62 94C64 104 60 110 64 118" stroke="#E96F6F" strokeWidth="3" fill="none" strokeLinecap="round" />
+        <path d="M44 52q5 5 10 0M66 52q5 5 10 0" stroke="#3A1F1F" strokeWidth="3" fill="none" strokeLinecap="round" />
+        <path d="M54 62q6 6 12 0" stroke="#C93E5A" strokeWidth="3.4" fill="none" strokeLinecap="round" />
+      </Critter>
+      <Critter className="rv-c rv-c-rainbow">
+        {arcs.map((color, i) => (
+          <path key={color} d={`M${14 + i * 9} 104A${46 - i * 9} ${46 - i * 9} 0 0 1 ${106 - i * 9} 104`} fill="none" stroke={color} strokeWidth="10" strokeLinecap="round" />
+        ))}
+        <Googly x={48} y={84} r={11} look={[0, 0.25]} /><Googly x={73} y={84} r={11} look={[0, 0.25]} />
+      </Critter>
+      <Critter className="rv-c rv-c-bunny">
+        <defs>
+          <linearGradient id={`${id}bun`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#3FA0FF" /><stop offset="1" stopColor="#2F6BF0" /></linearGradient>
+        </defs>
+        <path d="M40 46C30 20 34 2 42 2C52 2 54 24 52 44M64 44C64 20 72 4 80 6C88 8 84 28 74 48" fill={`url(#${id}bun)`} />
+        <GlossyBody d={blobPath({ cx: 60, cy: 72, radius: 34, waves: [{ freq: 2, amp: 0.06, phase: 1.2 }] })} gradient={["#43A6FF", "#2C62EA"]} />
+        <path d="M44 104l-6 14M74 104l6 14" stroke="#2C62EA" strokeWidth="9" strokeLinecap="round" />
+        <path d="M46 58l10 4M82 58l-10 4" stroke="#1A2B6B" strokeWidth="3" strokeLinecap="round" />
+        <Googly x={55} y={70} r={7} /><Googly x={72} y={70} r={7} />
+        <circle cx="64" cy="82" r="2.6" fill="#F27D9B" />
+      </Critter>
+      <Critter className="rv-c rv-c-green">
+        <path d="M60 18c2-8 8-12 14-10" stroke="#3C8A2E" strokeWidth="3" fill="none" strokeLinecap="round" />
+        <path d="M30 70C18 66 12 78 20 84M90 70C102 64 108 76 100 84M46 96l-4 22M60 98v22M74 96l4 22" stroke="#6CBB2E" strokeWidth="6" fill="none" strokeLinecap="round" />
+        <GlossyBody d={blobPath({ cx: 60, cy: 60, radius: 38, waves: [{ freq: 3, amp: 0.03, phase: 0 }] })} gradient={["#6FCB33", "#B8E04A"]} angle={60} />
+        <Googly x={52} y={56} r={7} look={[0.1, 0.2]} /><Googly x={68} y={56} r={7} look={[0.1, 0.2]} />
+        <path d="M55 70q5 4 10 0" stroke="#2D5B16" strokeWidth="2.6" fill="none" strokeLinecap="round" />
+      </Critter>
+      <Critter className="rv-c rv-c-swirl">
+        <defs>
+          <linearGradient id={`${id}sw`} x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#FFC23D" /><stop offset="0.6" stopColor="#FF6A3D" /><stop offset="1" stopColor="#F2387A" /></linearGradient>
+        </defs>
+        <path d="M60 38C78 38 86 54 78 66C70 78 50 74 50 60C50 50 62 48 66 56M40 26C60 6 98 18 100 52C102 84 70 104 46 96" fill="none" stroke={`url(#${id}sw)`} strokeWidth="18" strokeLinecap="round" />
+        <Googly x={40} y={96} r={8} /><Googly x={56} y={100} r={8} />
+      </Critter>
+      <Critter className="rv-c rv-c-tube">
+        <defs>
+          <linearGradient id={`${id}tb`} x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#5C6BFF" /><stop offset="0.5" stopColor="#B05CFF" /><stop offset="1" stopColor="#FF5CB6" /></linearGradient>
+        </defs>
+        <path d="M20 60C20 30 58 20 80 34C98 46 96 74 82 84" fill="none" stroke={`url(#${id}tb)`} strokeWidth="24" strokeLinecap="round" />
+        <Googly x={40} y={40} r={7} /><Googly x={56} y={36} r={7} />
+      </Critter>
+    </div>
+  );
+}
+
+/** Home's tiny companions at the edges: soft, slightly blurred blobs with faces. */
+export function EdgeCritters() {
+  return (
+    <div className="rv-edge" aria-hidden="true">
+      <Critter className="rv-e rv-e-yellow">
+        <GlossyBody d={blobPath({ cx: 60, cy: 60, radius: 40, waves: [{ freq: 5, amp: 0.12, phase: 0.3 }] })} gradient={["#FFC21F", "#FFE36A"]} />
+        <circle cx="52" cy="56" r="4" fill="#7A5200" opacity="0.7" /><circle cx="68" cy="56" r="4" fill="#7A5200" opacity="0.7" />
+      </Critter>
+      <Critter className="rv-e rv-e-blue">
+        <GlossyBody d={blobPath({ cx: 60, cy: 60, radius: 38, waves: [{ freq: 3, amp: 0.12, phase: 1.1 }] })} gradient={["#5FB8FF", "#FF7FC8"]} angle={20} />
+        <Googly x={50} y={54} r={8} /><Googly x={68} y={54} r={8} />
+      </Critter>
+      <Critter className="rv-e rv-e-orange">
+        <GlossyBody d={blobPath({ cx: 60, cy: 60, radius: 40, waves: [{ freq: 6, amp: 0.1, phase: 0 }] })} gradient={["#FF6A3D", "#FFC14D"]} angle={300} />
+        <circle cx="52" cy="58" r="3.6" fill="#3A1A0A" /><circle cx="70" cy="58" r="3.6" fill="#3A1A0A" />
+        <path d="M54 70q7 -4 14 0" stroke="#3A1A0A" strokeWidth="3" fill="none" strokeLinecap="round" />
+      </Critter>
+      <Critter className="rv-e rv-e-pink">
+        <GlossyBody d={blobPath({ cx: 60, cy: 60, radius: 38, waves: [{ freq: 4, amp: 0.08, phase: 0.8 }] })} gradient={["#FF5E8A", "#FFA0B4"]} angle={45} />
+        <circle cx="50" cy="56" r="3.6" fill="#4A0F1E" /><circle cx="68" cy="56" r="3.6" fill="#4A0F1E" />
+        <path d="M52 72q7 -6 14 0" stroke="#4A0F1E" strokeWidth="3" fill="none" strokeLinecap="round" />
+      </Critter>
+      <span className="rv-dot rv-dot-green" /><span className="rv-dot rv-dot-green-s" /><span className="rv-dot rv-dot-black" />
+      <span className="rv-dot rv-dot-black-s" /><span className="rv-dot rv-dot-orange" /><span className="rv-dot rv-dot-blue" />
+      <span className="rv-dot rv-dot-black-r" /><span className="rv-dot rv-dot-green-l" />
+    </div>
+  );
+}
+
+/** Faint white strokes drawn across the background. */
+export function Scribbles({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice" aria-hidden="true" className={className}>
+      <path d="M-30 340C60 250 220 250 230 330C240 420 60 520 40 470C20 420 210 300 330 300C430 300 440 420 360 520C300 600 320 660 420 640"
+        fill="none" stroke="#fff" strokeOpacity="0.8" strokeWidth="26" strokeLinecap="round" />
     </svg>
   );
 }
 
-export function Motifs({ children }: { children?: ReactNode }) {
-  return <div className="rv-motifs" aria-hidden="true">{children}</div>;
+/** Rings of coloured dots turning at their own speeds: the Setting up spinner. */
+export function DotSpinner() {
+  const ring = (count: number, r: number, colors: readonly string[], size: number) => Array.from({ length: count }, (_, i) => {
+    const a = (i / count) * Math.PI * 2;
+    return <circle key={i} cx={50 + r * Math.cos(a)} cy={50 + r * Math.sin(a)} r={size} fill={colors[i % colors.length]} />;
+  });
+  return (
+    <svg viewBox="0 0 100 100" aria-hidden="true" className="rv-spinner">
+      <g className="rv-ring rv-ring-1">{ring(18, 44, ["#141414", "#141414", "#9C9C9C"], 2.6)}</g>
+      <g className="rv-ring rv-ring-2">{ring(14, 32, ["#4CD964", "#8EDB4A", "#C9DE44", "#F6C342", "#FF9A3D", "#FF7A3D", "#6BD3A0"], 4.2)}</g>
+      <g className="rv-ring rv-ring-3">{ring(8, 18, ["#B8E04A", "#4CD964", "#FFB347", "#2EC4A6"], 4.6)}</g>
+      <circle cx="50" cy="50" r="5" fill="#C9DE44" />
+    </svg>
+  );
 }

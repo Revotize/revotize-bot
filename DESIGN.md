@@ -451,22 +451,12 @@ first run's illustrated welcome, so they set aside four rules above, and only
 inside that folder:
 
 - They draw in one light look on every skin (`data-skin="daylight"` plus their
-  own tokens): a cream ground (`#FBF5EA`) with a faint grid-paper texture,
-  lighter sheets and cards (`#FFFDF8`) edged in a stitched dashed line, warm
-  ink (`#241B2F`) for text and buttons, and one signature ultramarine violet
-  (`#5B3DF5`) for accents, focus rings and the buttons' hard offset shadow.
-  `brand-and-palette.test.ts` keeps their text at 4.5:1.
-- They set their own faces, self-hosted with their licences: Bricolage
-  Grotesque for sentence-case headings, names and buttons, Plus Jakarta Sans
-  for body text.
-- Buttons are chunky rounded rectangles (18px radius) with a hard offset
-  shadow they press into; the deck's cards are 30px.
-- The mascot crew uses its own pastel tints (`crew.ts`); text and buttons
-  still use ink. The crew blinks, bobs, waves and builds itself while Setting
-  up, and the deck springs; all of it stops under reduced motion (the
-  system's or the app's), where the crew stands fully built and the deck
-  still turns by drag, arrows, pips and arrow keys.
-- The product's name comes only from `productName()`.
+  own ground), because their art is made for it.
+- They set their own face, Plus Jakarta Sans, self-hosted with its licence.
+- Mascot and critter art uses its own gradient colours; text and buttons
+  still use ink and the neutral pill.
+- Mascots blink and drift gently, like first-run onboarding elsewhere; all of
+  it stops under reduced motion (the system's or the app's).
 
 Everything else in this file applies to them.
 

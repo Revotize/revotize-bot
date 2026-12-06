@@ -150,10 +150,7 @@ and a zero-setup default bot on the operator's chosen engine
 (OMB_DEFAULT_ENGINE).
 
 The phone Welcome, Setting up and Home screens (src/components/phone-onboarding/)
-use Bricolage Grotesque, Copyright 2022 The Bricolage Grotesque Project Authors
-(https://github.com/ateliertriay/bricolage), used under the SIL Open Font
-License 1.1 (src/assets/fonts/bricolage-grotesque/OFL.txt), and Plus Jakarta
-Sans, Copyright 2020 The Plus Jakarta Sans Project Authors
+use Plus Jakarta Sans, Copyright 2020 The Plus Jakarta Sans Project Authors
 (https://github.com/tokotype/PlusJakartaSans), used under the SIL Open Font
-License 1.1 (src/assets/fonts/plus-jakarta-sans/OFL.txt). Their crew of
-mascots is original artwork.
+License 1.1 (src/assets/fonts/plus-jakarta-sans/OFL.txt). Its mascots and
+critters are original artwork.

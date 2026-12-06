@@ -80,6 +80,7 @@ Use only mapped, tested commands:
 - [Reactions](reactions.md)
 - [Chat widgets: prompts to try with a real bot](widget-prompts.md)
 - [Phone web app installation and safe areas](phone-web-app.md)
+- [Phone Welcome, Setting up and Home](phone-onboarding.md)
 - [Welcome flow and guided tour](onboarding.md)
 - [Channels](channels.md)
 - [Automatic thread titles](thread-titles.md)

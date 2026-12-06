@@ -1,0 +1,296 @@
+/* Plus Jakarta Sans: SIL Open Font License 1.1, see src/assets/fonts/plus-jakarta-sans/OFL.txt. Self-hosted, Latin subset. */
+@font-face {
+  font-family: "Revotize Jakarta";
+  src: url("../../assets/fonts/plus-jakarta-sans/PlusJakartaSans-latin-wght.woff2") format("woff2");
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+.rv-onb {
+  --rv-ground: #ededed;
+  --rv-ink: #111111;
+  --rv-ink-2: #6e6e6e;
+  --rv-ink-3: #9a9a9a;
+  --rv-dot: #d3d3d3;
+  --rv-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  position: relative;
+  min-height: 100dvh;
+  overflow: hidden;
+  background: var(--rv-ground);
+  color: var(--rv-ink);
+  color-scheme: light;
+  font-family: "Revotize Jakarta", "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  letter-spacing: 0;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+.rv-onb.rv-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+}
+
+.rv-title { font-weight: 800; letter-spacing: 0.01em; line-height: 1.05; }
+.rv-sub { color: var(--rv-ink-2); font-size: 15px; line-height: 1.5; font-weight: 450; }
+
+.rv-pill {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 54px;
+  border-radius: 999px;
+  background: #050505;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.005em;
+  transition: transform 120ms var(--rv-ease), background-color 120ms ease-out;
+}
+.rv-pill:active { transform: scale(0.98); background: #222; }
+.rv-pill:focus-visible, .rv-link:focus-visible, .rv-dots button:focus-visible, .rv-round:focus-visible {
+  outline: 3px solid #3f8ff0;
+  outline-offset: 3px;
+}
+
+/* The Sign in pill's halo: a pale cream ring with a soft green-gold edge. */
+.rv-glow {
+  padding: 9px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #fffdf2, #fbf8e6);
+  box-shadow: 0 0 0 1px rgba(214, 226, 170, 0.55), 0 0 22px 2px rgba(222, 236, 170, 0.55), inset 0 1px 0 #fff;
+}
+
+.rv-link {
+  color: var(--rv-ink-3);
+  font-size: 15px;
+  font-weight: 500;
+  padding: 10px 16px;
+  border-radius: 999px;
+}
+.rv-link:active { color: var(--rv-ink-2); }
+
+.rv-round {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--rv-ink);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+}
+
+.rv-dots { display: flex; align-items: center; justify-content: center; gap: 2px; }
+.rv-dots button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 28px;
+  border-radius: 999px;
+}
+.rv-dots span {
+  display: block;
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: var(--rv-dot);
+  transition: width 260ms var(--rv-ease), height 260ms var(--rv-ease), background-color 260ms ease-out;
+}
+.rv-dots [aria-current="true"] span,
+.rv-dots [aria-selected="true"] span {
+  width: 13px;
+  height: 13px;
+  background: radial-gradient(circle at 62% 34%, #fff 0 1.6px, transparent 2.2px), #0b0b0b;
+}
+
+.rv-eye { transform-box: fill-box; transform-origin: center; transition: transform 90ms ease-in-out; }
+[data-shut] .rv-eye { transform: scaleY(0.12); }
+
+@keyframes rv-bob { 0%, 100% { translate: 0 0; } 50% { translate: 0 -7px; } }
+@keyframes rv-drift { 0%, 100% { translate: 0 0; rotate: 0deg; } 33% { translate: 5px -6px; rotate: 4deg; } 66% { translate: -4px 3px; rotate: -3deg; } }
+@keyframes rv-breathe { 0%, 100% { scale: 1; } 50% { scale: 1.025; } }
+@keyframes rv-spin { to { rotate: 360deg; } }
+@keyframes rv-spin-back { to { rotate: -360deg; } }
+@keyframes rv-rise { from { opacity: 0; translate: 0 14px; } to { opacity: 1; translate: 0 0; } }
+
+.rv-bob { animation: rv-bob 4.6s ease-in-out infinite; }
+.rv-bob-2 { animation: rv-bob 5.2s ease-in-out -1.4s infinite; }
+.rv-bob-3 { animation: rv-bob 4.9s ease-in-out -2.7s infinite; }
+.rv-breathe { animation: rv-breathe 6s ease-in-out infinite; }
+.rv-rise { animation: rv-rise 520ms var(--rv-ease) both; }
+
+/* Welcome */
+.rv-hero {
+  position: absolute;
+  left: -30%;
+  top: -15%;
+  width: 136%;
+  max-width: 600px;
+  pointer-events: none;
+}
+.rv-friends { position: relative; height: 150px; width: 100%; max-width: 360px; margin: 0 auto; }
+.rv-friend { position: absolute; top: 50%; translate: 0 -50%; transition: scale 300ms var(--rv-ease); }
+.rv-friend svg { display: block; width: 100%; }
+.rv-friend-pink { left: 16px; width: 134px; }
+.rv-friend-blue { right: 16px; width: 134px; }
+.rv-friend-green { left: 50%; width: 158px; translate: -50% -50%; z-index: 1; }
+.rv-friend[data-picked] { scale: 1.06; }
+
+/* Sign in: the existing sign-in page, dressed for these screens. Only its look changes. */
+.rv-signin main { background: transparent; min-height: 100dvh; align-items: flex-start; padding-top: max(32dvh, 210px); padding-bottom: 40px; position: relative; z-index: 1; }
+.rv-signin main h1 { font-size: 28px; font-weight: 800; line-height: 1.15; letter-spacing: -0.005em; color: var(--rv-ink); }
+.rv-signin main p { color: var(--rv-ink-2); }
+.rv-signin main label { color: var(--rv-ink-2); font-size: 13px; font-weight: 600; margin-top: 18px; }
+.rv-signin main input {
+  margin-top: 6px;
+  min-height: 52px;
+  border: 1px solid transparent;
+  border-radius: 18px;
+  background: #fff;
+  font-size: 16px;
+  color: var(--rv-ink);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.03), 0 6px 18px rgba(0, 0, 0, 0.04);
+}
+.rv-signin main input:focus { border-color: #111; }
+.rv-signin main button[type="submit"] {
+  margin-top: 26px;
+  min-height: 54px;
+  border-radius: 999px;
+  background: #050505;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 600;
+  box-shadow: 0 0 0 9px #fdfbec, 0 0 0 10px rgba(214, 226, 170, 0.6), 0 0 26px 10px rgba(222, 236, 170, 0.45);
+}
+.rv-signin main button[type="submit"]:disabled { opacity: 1; background: #b9b9b9; box-shadow: 0 0 0 9px rgba(255, 255, 255, 0.6); }
+.rv-signin main a, .rv-signin main button[type="button"] { color: var(--rv-ink); }
+.rv-signin .rv-signin-hero { position: absolute; left: -30%; top: -24%; width: 104%; max-width: 460px; pointer-events: none; }
+.rv-signin .rv-signin-back { position: absolute; z-index: 2; top: calc(env(safe-area-inset-top) + 14px); right: 16px; }
+
+/* Setting up */
+.rv-setup-sky {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 56%;
+  background: radial-gradient(120% 90% at 20% 0%, #d6ece2 0%, #e2eee8 38%, rgba(237, 237, 237, 0) 75%);
+  pointer-events: none;
+}
+.rv-crowd { position: relative; width: 340px; height: 250px; margin: 0 auto; }
+.rv-c { position: absolute; filter: drop-shadow(0 10px 12px rgba(0, 0, 0, 0.12)); }
+.rv-c-wiggle { left: 34px; top: 4px; width: 70px; }
+.rv-c-bean { left: 14px; top: 50px; width: 118px; }
+.rv-c-flower { left: 118px; top: -10px; width: 116px; }
+.rv-c-tube { right: 8px; top: 34px; width: 110px; }
+.rv-c-rainbow { left: 6px; top: 126px; width: 132px; z-index: 2; }
+.rv-c-bunny { left: 88px; top: 52px; width: 134px; z-index: 1; }
+.rv-c-green { left: 178px; top: 84px; width: 116px; z-index: 2; }
+.rv-c-swirl { right: -2px; top: 104px; width: 116px; z-index: 1; }
+.rv-c:nth-child(odd) { animation: rv-drift 7s ease-in-out infinite; }
+.rv-c:nth-child(even) { animation: rv-drift 8.5s ease-in-out -3s infinite; }
+.rv-c:nth-child(3n) { animation-duration: 6.2s; }
+.rv-spinner { width: 84px; height: 84px; }
+.rv-ring { transform-box: view-box; transform-origin: 50px 50px; }
+.rv-ring-1 { animation: rv-spin 9s linear infinite; }
+.rv-ring-2 { animation: rv-spin-back 3.4s linear infinite; }
+.rv-ring-3 { animation: rv-spin 2.2s linear infinite; }
+
+/* Home */
+.rv-home-scribble { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.rv-halftone {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 23%;
+  pointer-events: none;
+  background-image: radial-gradient(circle, rgba(255, 255, 255, 0.75) 2.4px, transparent 2.8px);
+  background-size: 16px 16px;
+  mask-image: linear-gradient(to bottom, transparent, #000 70%);
+}
+.rv-tag {
+  position: absolute;
+  left: 50%;
+  top: calc(env(safe-area-inset-top) + 46px);
+  translate: -40% 0;
+  rotate: -17deg;
+  padding: 11px 26px;
+  border-radius: 999px;
+  background: linear-gradient(100deg, #4cd964 0%, #a7dc4f 55%, #ead94a 100%);
+  color: #164d1f;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: 0 10px 20px rgba(110, 190, 80, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+.rv-wordmark { font-size: 44px; font-weight: 800; letter-spacing: 0.015em; line-height: 1; }
+.rv-track {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x pan-y;
+  padding: 22px 0 6px;
+}
+.rv-track::-webkit-scrollbar { display: none; }
+.rv-slide { flex: 0 0 100%; scroll-snap-align: center; scroll-snap-stop: always; display: flex; flex-direction: column; align-items: center; }
+.rv-orb-wrap { width: min(64vw, 262px); aspect-ratio: 1; transition: scale 360ms var(--rv-ease), opacity 360ms ease-out; }
+.rv-orb {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 0 6px rgba(255, 255, 255, 0.35), 0 24px 44px var(--rv-orb-shadow);
+  transition: box-shadow 400ms ease-out;
+}
+.rv-orb::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(60% 55% at 30% 22%, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0) 70%);
+  pointer-events: none;
+}
+.rv-orb .rv-flame { width: 74%; height: 74%; position: relative; z-index: 1; translate: 2% 0; }
+.rv-name { font-size: 32px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.15; text-align: center; }
+.rv-desc { text-align: center; max-width: 300px; min-height: 45px; text-wrap: balance; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+
+.rv-edge { position: absolute; inset: 0; pointer-events: none; }
+.rv-e { position: absolute; width: 62px; filter: blur(0.6px) drop-shadow(0 8px 10px rgba(0, 0, 0, 0.1)); }
+.rv-e-yellow { left: 10px; top: calc(env(safe-area-inset-top) + 72px); filter: blur(2.4px); width: 64px; animation: rv-drift 9s ease-in-out infinite; }
+.rv-e-blue { right: 12px; top: calc(env(safe-area-inset-top) + 124px); width: 52px; animation: rv-drift 7.5s ease-in-out -2s infinite; }
+.rv-e-orange { left: 14px; bottom: calc(env(safe-area-inset-bottom) + 200px); width: 58px; filter: blur(0.8px); animation: rv-drift 8s ease-in-out -4s infinite; }
+.rv-e-pink { right: 16px; bottom: calc(env(safe-area-inset-bottom) + 206px); width: 50px; animation: rv-drift 6.8s ease-in-out -1s infinite; }
+.rv-dot { position: absolute; border-radius: 999px; animation: rv-drift 7s ease-in-out infinite; }
+.rv-dot-green { left: 44px; top: 34%; width: 16px; height: 16px; background: #32c95a; box-shadow: 0 0 10px rgba(50, 201, 90, 0.5); }
+.rv-dot-green-s { left: 30px; top: 35.6%; width: 6px; height: 6px; background: #32c95a; }
+.rv-dot-black { right: 52px; top: 35%; width: 15px; height: 15px; background: #0b0b0b; animation-delay: -2s; }
+.rv-dot-black-s { right: 42px; top: 36.3%; width: 6px; height: 6px; background: #0b0b0b; }
+.rv-dot-orange { left: 52px; top: 56%; width: 17px; height: 17px; background: #f08a4b; animation-delay: -3s; }
+.rv-dot-green-l { left: 82px; top: 59.5%; width: 8px; height: 8px; background: #4cd964; }
+.rv-dot-blue { right: 64px; top: 57.5%; width: 17px; height: 17px; background: radial-gradient(circle at 35% 30%, #a8d4ff, #3f8ff0); animation-delay: -4s; }
+.rv-dot-black-r { right: 84px; top: 55%; width: 7px; height: 7px; background: #0b0b0b; }
+
+@media (max-height: 740px) {
+  .rv-orb-wrap { width: min(56vw, 220px); }
+  .rv-wordmark { font-size: 38px; }
+  .rv-name { font-size: 28px; }
+  .rv-crowd { scale: 0.86; }
+}
+
+/* Still for reduced motion: the system's preference or the app's own setting. */
+@media (prefers-reduced-motion: reduce) {
+  .rv-onb *, .rv-onb *::before, .rv-onb *::after { animation: none !important; transition: none !important; }
+}
+.rv-onb[data-motion="still"] *, .rv-onb[data-motion="still"] *::before, .rv-onb[data-motion="still"] *::after,
+:root[data-reduced-motion="true"] .rv-onb * { animation: none !important; transition: none !important; }

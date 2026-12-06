@@ -444,6 +444,22 @@ on. Simple is the default for new installs.
 - **Chat text and inputs use `dir="auto"`** so mixed-direction text reads
   correctly.
 
+## 14a. The phone's Welcome, Setting up and Home
+
+These three phone-only screens (`src/components/phone-onboarding/`) are the
+first run's illustrated welcome, so they set aside four rules above, and only
+inside that folder:
+
+- They draw in one light look on every skin (`data-skin="daylight"` plus their
+  own ground), because their art is made for it.
+- They set their own face, Plus Jakarta Sans, self-hosted with its licence.
+- Mascot and critter art uses its own gradient colours; text and buttons
+  still use ink and the neutral pill.
+- Mascots blink and drift gently, like first-run onboarding elsewhere; all of
+  it stops under reduced motion (the system's or the app's).
+
+Everything else in this file applies to them.
+
 ## 15. What the checks enforce
 
 | Check | Rule |

@@ -33,8 +33,7 @@ import type { Routine, RoutineRun } from "./routines.ts";
 import type { WebhookAttempt, WebhookTrigger } from "./webhooks.ts";
 import type { PublishedPageCard } from "./published-page.ts";
 import type { InboxItem, InboxTask } from "./inbox.ts";
-import type { BotCallSpeech, BotTtsProvider } from "./bot-speech.ts";
-import type { BotLiveOverride, LiveCallRecord, LiveCallState, LiveCodexProgressFrame } from "./live-call-wire.ts";
+import type { BotCallSpeech, BotTtsProvider } from "./bot-speech.ts"; import type { BotLiveOverride, LiveCallRecord, LiveCallState, LiveCodexProgressFrame } from "./live-call-wire.ts";
 import type { TaskClosedBy, TaskCreation, TaskOpenedBy } from "./task-provenance.ts"; import type { RoomThreadCloser, RoomThreadOwner } from "./room-threads.ts";
 import type { CompanionEndpointsSnapshot } from "./responses.ts";
 /** What a team bot's main chat is called, beside each person's own chats. */
@@ -42,17 +41,14 @@ export const SHARED_CHAT_TITLE = "Shared chat";
 /** What a bot's main thread is called until a person names it: never its first message or a generated title. */
 export const MAIN_THREAD_TITLE = "Main";
 
-export type { BotCallSpeech, BotTtsProvider, BotTtsProviderName } from "./bot-speech.ts";
-export { BOT_CALL_SPEECH, BOT_TTS_PROVIDERS, verbatimCallSpeech } from "./bot-speech.ts";
+export { BOT_CALL_SPEECH, BOT_TTS_PROVIDERS, verbatimCallSpeech, type BotCallSpeech, type BotTtsProvider, type BotTtsProviderName } from "./bot-speech.ts";
 export type { LiveCallRecord, LiveCallState, LiveCallStatus, LiveClient, LiveCodexProgressFrame, LiveElevenLabsSession, LiveElevenLabsTransport, LiveEndReason, LiveFishRelayCommand, LiveFishRelayEvent, LiveFishSessionToken, LiveFishTransport, LiveGeminiSession, LiveGeminiTransport, LiveHistoryLimits, LiveKeySource, LiveProvider, LiveSettings, LiveSpokenLine } from "./live-call-wire.ts";
 export type { ForkOrigin, TaskClosedBy, TaskOpenedBy } from "./task-provenance.ts"; export type { DefaultGroupKind, DepartmentCoordination, DepartmentCoordinationMode, DepartmentMetaSnapshot, DepartmentPerson } from "./departments.ts";
 export type { AuthPairResponse, AuthSessionResponse, BotCreateResponse, BotsResponse, BotUpdateResponse, CompanionE2EDescriptor, CompanionEndpointsSnapshot, InstancesResponse, LoopbackSessionResponse, PairedDevice, PairedSession, PairRequest, PairResponse, RoomCreateResponse, RoomTaskCreateResponse, RoomTaskUpdateResponse, RoomUpdateResponse, SearchHit, SearchResponse, SignedInSessionResponse, TaskResponse, WireComputerControl, WireInstance, WireMessagePage, WireModelOption } from "./responses.ts";
 
-/** Reasoning-effort levels, ascending: a union of what any engine accepts;
- * each driver declares the subset its CLI will take. */
+/** Reasoning-effort levels, ascending: a union of what any engine accepts; each driver declares the subset its CLI will take. */
 export const EFFORT_LEVELS = ["none", "low", "medium", "high", "xhigh", "max", "ultra"] as const;
 export type EffortLevel = (typeof EFFORT_LEVELS)[number];
-
 export function isEffortLevel(value: unknown): value is EffortLevel {
   return typeof value === "string" && (EFFORT_LEVELS as readonly string[]).includes(value);
 }
@@ -327,11 +323,7 @@ export interface WireBot extends DefaultBotFields, BotAccessFields {
   /** How replies are shaped. Absent = "default". */
   replyStyle?: ReplyStyle;
   /** This bot's own voice id, so a room of bots doesn't sound like one person. */ voice?: string; /** Playback speed; absent follows the installation's setting. */ voicePlaybackRate?: number;
-  /** This bot's own Live call voice, a GPT-Live or Gemini Live voice id; absent, or not the call provider's, uses the app's. */ liveVoice?: string;
-  /** How this bot speaks on a Gemini Live call: the Live mouth, or the bot's own read-aloud voice. Absent follows the app's free-talk switch. */
-  callSpeech?: BotCallSpeech;
-  /** This bot's own TTS server for read-aloud and verbatim calls. Absent follows the installation's Voice settings. */
-  ttsProvider?: BotTtsProvider;
+  /** This bot's own Live call voice, a GPT-Live or Gemini Live voice id; absent, or not the call provider's, uses the app's. */ liveVoice?: string; /** How this bot speaks on a Gemini Live call: the Live mouth, or the bot's own read-aloud voice. Absent follows the app's free-talk switch. */ callSpeech?: BotCallSpeech; /** This bot's own TTS server for read-aloud and verbatim calls. Absent follows the installation's Voice settings. */ ttsProvider?: BotTtsProvider;
   /** Absent uses the workspace's Live service. */ liveOverride?: BotLiveOverride;
   /** Whether this bot may send voice notes. Absent/true = allowed; false
    * hides the tool and refuses the route even with a voice configured. */

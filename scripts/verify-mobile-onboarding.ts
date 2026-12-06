@@ -1,7 +1,7 @@
 // The phone Welcome, Setting up and Home screens against an isolated fake-engine fixture: a 390x844 touch phone signs in
-// through the real pairing code flow, meets two bots made through the server's API, starts a chat, creates a bot, and a
-// 1440x900 window shows the desktop untouched. Build first (pnpm build), then:
-//   node --experimental-strip-types scripts/verify-mobile-onboarding.ts [evidence-dir]
+// through the real pairing code flow, swipes the deck of two bots made through the server's API, starts a chat, creates
+// a bot, and a 1440x900 window shows the desktop untouched. Build first (pnpm build), then:
+//   OMB_ONBOARDING_SHOTS=<dir> node --experimental-strip-types scripts/verify-mobile-onboarding.ts
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -11,9 +11,10 @@ import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { launchVerificationServer, type VerificationServer } from "./control-omb.ts";
 import { fixtureApi } from "./testing/preview-fixture.ts";
+import { PRODUCT_NAME } from "../shared/product-name.ts";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const out = resolve(process.argv[2] ?? "/workspace/revotize-mobile-build");
+const out = resolve(process.env.OMB_ONBOARDING_SHOTS || "/workspace/revotize-mobile-build/v2");
 if (!process.env.OMB_CDP_CHROME && existsSync("/usr/bin/google-chrome")) process.env.OMB_CDP_CHROME = "/usr/bin/google-chrome";
 const { openHeadlessChrome } = await import("./testing/headless-chrome.ts");
 
@@ -38,9 +39,10 @@ try {
   const before = (await api("GET", "/api/bots")).bots as Array<{ id: string; name: string }>;
   for (const existing of before) await api("DELETE", `/api/bots/${existing.id}`).catch(() => null);
   const made = [
-    (await api("POST", "/api/bots", { name: "Inbox Ranger", description: "Sorts every thread and drafts replies before you wake up.", color: "blue" })).bot,
-    (await api("POST", "/api/bots", { name: "Focus Coach", description: "Guards your deep work blocks and mutes everything else.", color: "teal" })).bot,
+    (await api("POST", "/api/bots", { name: "Trip Planner", title: "Travel desk", description: "Finds flights and hotels that fit around your calendar.", color: "blue" })).bot,
+    (await api("POST", "/api/bots", { name: "Bookkeeper", title: "Receipts and invoices", description: "Files receipts and flags the invoices that are due soon.", color: "coral" })).bot,
   ] as Array<{ id: string; name: string }>;
+  await api("PATCH", `/api/bots/${made[1]!.id}`, { browser: true });
   const bots = (await api("GET", "/api/bots")).bots as Array<{ id: string; name: string; hidden?: boolean }>;
   evidence.bots = bots.filter((bot) => !bot.hidden).map((bot) => bot.name);
 
@@ -104,17 +106,20 @@ try {
   await p.send("Page.navigate", { url: `${url}/` });
   await p.until("document.querySelector('[data-phone-welcome]') !== null && document.fonts.status === 'loaded'", 30_000);
   startCast();
-  evidence.welcomeFont = await p.evaluate("document.fonts.check('800 31px \"Revotize Jakarta\"')");
-  await shot("01-welcome.png");
+  evidence.welcomeFonts = await p.evaluate("[document.fonts.check('700 37px \"Onboarding Bricolage\"'), document.fonts.check('500 16px \"Onboarding Jakarta\"')]");
+  evidence.brand = await p.evaluate("document.querySelector('[data-phone-welcome] .rv-brand').textContent");
+  assert.equal(evidence.brand, PRODUCT_NAME, "the welcome names the product through productName()");
+  evidence.welcomeTitle = await p.evaluate("document.querySelector('[data-phone-welcome] h1').textContent");
+  await shot("01-welcome.png", 1_600);
 
   await tap("[data-phone-sign-in]");
   await p.until("document.querySelector('#pair-code') !== null && document.querySelector('[data-phone-sign-in-frame]') !== null", 10_000);
-  await shot("02-signin.png");
+  await p.evaluate("document.querySelector('#pair-code').focus()");
+  await shot("02-signin.png", 500);
 
   // A code minted the way `openmausbot pair` mints one, typed and sent through the sign-in page itself.
   const pairing = await api("POST", "/api/auth/pairing", { scopes: ["admin", "client"] });
   assert.match(pairing.code, /\w/);
-  await p.evaluate("document.querySelector('#pair-code').focus()");
   await p.send("Input.insertText", { text: pairing.code });
   await p.until("!document.querySelector('form button[type=submit]').disabled", 5_000);
   // A slow network, so the Setting up screen stays long enough to be seen while the app's first data loads.
@@ -122,22 +127,24 @@ try {
   await p.send("Network.emulateNetworkConditions", { offline: false, latency: BOOT_LATENCY_MS, downloadThroughput: -1, uploadThroughput: -1 });
   await tap("form button[type=submit]");
   await p.until("document.querySelector('[data-phone-setting-up]') !== null", 20_000);
-  await shot("03-setting-up.png", 0);
+  await shot("03-setting-up.png", 900);
+  if (await p.evaluate("document.querySelector('[data-phone-setting-up]') !== null")) await shot("03b-setting-up-late.png", 1_900);
   evidence.signedIn = await p.evaluate("fetch('/api/auth/session').then(r => r.json()).then(s => s.kind)");
   await p.send("Network.emulateNetworkConditions", { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
   await p.until("document.querySelector('[data-phone-home]') !== null", 20_000);
   await p.until("document.querySelectorAll('[data-phone-home-item]').length >= 2", 10_000);
-  evidence.homeItems = await p.evaluate("[...document.querySelectorAll('[data-phone-home] .rv-name')].map(e => e.textContent)");
-  evidence.tag = await p.evaluate("document.querySelector('.rv-tag').textContent");
+  const cards = "[...document.querySelectorAll('[data-phone-home-item]')].map(e => ({ name: e.querySelector('.rv-name').textContent, role: e.querySelector('.rv-role').textContent, skills: [...e.querySelectorAll('.rv-skills li')].map(li => li.textContent) }))";
+  evidence.homeItems = await p.evaluate(cards);
+  evidence.heading = await p.evaluate("document.querySelector('[data-phone-home] h1').textContent");
   await delay(600);
   await shot("04-home-agent-1.png");
 
-  await swipe("[data-phone-home-track]", 330, 50);
+  await swipe("[data-phone-home-item][data-active]", 320, 60);
   await delay(900);
   let second = await p.evaluate("document.querySelector('[data-phone-home-dot=\"1\"]')?.getAttribute('aria-current') === 'true'");
   evidence.swipeTurnedPage = second;
   if (!second) {
-    await tap("[data-phone-home-dot=\"1\"]");
+    await tap("[data-phone-home-next]");
     await p.until("document.querySelector('[data-phone-home-dot=\"1\"]').getAttribute('aria-current') === 'true'", 5_000);
     second = true;
   }
@@ -145,6 +152,20 @@ try {
   const secondName = await p.evaluate("document.querySelector('[data-phone-home] [data-active] .rv-name').textContent") as string;
   evidence.secondBot = secondName;
   await shot("05-home-agent-2.png");
+
+  // Without a drag: the arrow keys turn the deck, and the live region names the bot on top.
+  const key = async (name: string) => {
+    await p.send("Input.dispatchKeyEvent", { type: "keyDown", key: name, code: name, windowsVirtualKeyCode: name === "ArrowLeft" ? 37 : 39 });
+    await p.send("Input.dispatchKeyEvent", { type: "keyUp", key: name, code: name, windowsVirtualKeyCode: name === "ArrowLeft" ? 37 : 39 });
+    await delay(700);
+  };
+  await p.evaluate("document.querySelector('[data-phone-home-track]').focus()");
+  await key("ArrowLeft");
+  const leftOn = await p.evaluate("document.querySelector('[data-phone-home] [data-active] .rv-name').textContent");
+  await key("ArrowRight");
+  const rightOn = await p.evaluate("document.querySelector('[data-phone-home] [data-active] .rv-name').textContent");
+  evidence.keyboard = { left: leftOn, right: rightOn, live: await p.evaluate("document.querySelector('[data-phone-home] [aria-live]').textContent") };
+  assert.equal(rightOn, secondName, "the arrow keys turn the deck back and forth");
 
   await tap("[data-phone-home-start]");
   await p.until("document.querySelector('[data-phone-home]') === null", 5_000);
@@ -154,7 +175,7 @@ try {
   evidence.startChat = { bot: secondName, url: await p.evaluate("location.pathname + location.search"), composer: true };
   await shot("06-start-chat.png");
 
-  // Home again from the phone's tools menu, then Create My Own.
+  // Home again from the phone's tools menu, then Create my own.
   await tap(`button[aria-label="Open bot list"]`);
   await p.until("document.querySelector('[data-sidebar-phone-bar] button') !== null", 5_000);
   await p.evaluate("document.querySelector('[data-sidebar-phone-bar] button[title=\"Tools\"], [data-sidebar-phone-bar] [aria-label=\"Tools\"]').click()");
@@ -167,7 +188,7 @@ try {
   await p.until("document.querySelector('[data-phone-home]') === null", 5_000);
   for (let i = 0; i < 60 && ((await api("GET", "/api/bots")).bots as unknown[]).length === countBefore; i++) await delay(250);
   const afterCreate = (await api("GET", "/api/bots")).bots as Array<{ id: string; name: string }>;
-  assert.equal(afterCreate.length, countBefore + 1, "Create My Own made a bot through the existing New bot flow");
+  assert.equal(afterCreate.length, countBefore + 1, "Create my own made a bot through the existing New bot flow");
   const createdName = afterCreate.find((bot) => !bots.some((old) => old.id === bot.id))!.name;
   await p.until(`document.querySelector('[data-tour="composer"]') !== null && (document.querySelector('main')?.innerText ?? '').includes(${JSON.stringify(createdName)})`, 10_000);
   evidence.createMyOwn = { created: createdName };
@@ -199,7 +220,7 @@ try {
   await p.evaluate("sessionStorage.clear()");
   await p.send("Page.navigate", { url: `${url}/` });
   await p.until("document.querySelector('[data-phone-home]') !== null", 30_000);
-  evidence.presets = await p.evaluate("[...document.querySelectorAll('[data-phone-home] .rv-name')].map(e => e.textContent)");
+  evidence.presets = await p.evaluate(cards);
   await delay(600);
   await shot("09-home-presets.png");
 
@@ -217,6 +238,7 @@ try {
     execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", join(frames, "list.txt"), "-vf", "scale=780:-2,format=yuv420p", "-r", "30", "-c:v", "libx264", "-movflags", "+faststart", video]);
     evidence.video = { file: video, frames: frameLog.length, seconds: (frameLog.at(-1)!.at - frameLog[0]!.at) / 1000 };
   }
+  writeFileSync(join(out, "evidence.json"), `${JSON.stringify(evidence, null, 2)}\n`);
   console.log(JSON.stringify(evidence, null, 2));
 } finally {
   page?.close();

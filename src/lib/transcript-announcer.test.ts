@@ -171,6 +171,13 @@ describe("replySummary", () => {
     expect(long).not.toMatch(/wor…$/);
   });
 
+  it("keeps underscores in file names and snake_case words", () => {
+    expect(replySummary("Wrote `/tmp/qe2_marker.txt` with QE2-MARKER-REVO-8841.")).toBe("Wrote /tmp/qe2_marker.txt with QE2-MARKER-REVO-8841.");
+    expect(replySummary("Done: /tmp/qe2_marker.txt now exists")).toBe("Done: /tmp/qe2_marker.txt now exists");
+    expect(replySummary("Kernel: #149-Ubuntu SMP PREEMPT_DYNAMIC x86_64 GNU/Linux")).toBe("Kernel: #149-Ubuntu SMP PREEMPT_DYNAMIC x86_64 GNU/Linux");
+    expect(replySummary("**Saved** to __qe2_marker_p.txt__ and _done_.")).toBe("Saved to qe2_marker_p.txt and done.");
+  });
+
   it("is empty for a reply with nothing speakable", () => {
     expect(replySummary("```\ncode\n```")).toBe("");
   });

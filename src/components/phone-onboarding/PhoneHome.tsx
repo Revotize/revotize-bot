@@ -5,7 +5,8 @@ import { stoppedAtBotLimit } from "@/lib/bot-limit";
 import { closePhoneHome } from "@/lib/phone-home";
 import { useShowThreads } from "@/lib/thread-preferences";
 import { useViewerEmail } from "@/lib/default-bot";
-import { openBot, useStore } from "@/state/store";
+import { openBot } from "@/state/store";
+import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { NewBotDialog } from "@/components/lazy-screens";
 import { EdgeCritters, FlameMascot, Scribbles } from "./art";
 import { homeItems, swipeTarget, type HomeItem } from "./home-items";
@@ -16,11 +17,12 @@ const DOTS_MAX = 9;
 
 /** The phone's Home: the person's bots, one at a time, to start a chat with; or starters while they have none. */
 export function PhoneHome({ onChats }: { onChats: () => void }) {
-  const { state, dispatch } = useStore();
+  const { bots, botLimit } = useStoreSelector((s) => ({ bots: s.bots, botLimit: s.config?.botLimit }), sameFields);
+  const dispatch = useStoreDispatch();
   const showThreads = useShowThreads();
   const motion = useMotionAllowed();
   const viewer = useViewerEmail();
-  const items = useMemo(() => homeItems(state.bots, viewer), [state.bots, viewer]);
+  const items = useMemo(() => homeItems(bots, viewer), [bots, viewer]);
   const [index, setIndex] = useState(0);
   const [adding, setAdding] = useState<string | null>(null);
   const track = useRef<HTMLDivElement>(null);
@@ -63,13 +65,13 @@ export function PhoneHome({ onChats }: { onChats: () => void }) {
   const startChat = (item: HomeItem | undefined) => {
     if (!item) return;
     if (item.kind === "bot") {
-      const bot = state.bots.find((each) => each.id === item.botId);
+      const bot = bots.find((each) => each.id === item.botId);
       if (!bot) return;
       closePhoneHome();
       openBot(dispatch, bot, showThreads);
       return;
     }
-    if (stoppedAtBotLimit(state)) return;
+    if (stoppedAtBotLimit({ bots, config: { botLimit } })) return;
     if (window.ogb?.remoteClient?.active) { closePhoneHome(); dispatch({ type: "newBot" }); return; }
     setAdding(item.readyBotId);
   };

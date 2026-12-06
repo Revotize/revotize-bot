@@ -54,6 +54,8 @@ function deps(overrides: Partial<LiveRouteDeps> = {}): LiveRouteDeps & { saved: 
       start: vi.fn(async () => ({ call, sdp: "answer" })),
       end: vi.fn(async (id: string) => (id === "c1" ? { ...call, status: "ended" as const, endReason: "hung-up" as const } : null)),
       current: () => call,
+      heartbeat: vi.fn((id: string) => (id === "c1" ? call : null)),
+      relayPolled: vi.fn(),
       deviceRevoked: vi.fn((device: string) => (device === "phone-1" ? { ...call, client: "ios" as const, status: "ending" as const } : null)),
     },
     resolveTarget: (botId, threadId) => (botId === "bot1" && (threadId ?? "t1") === "t1" ? { botId, botName: "Ada", threadId: threadId ?? "t1" } : null),
@@ -143,6 +145,24 @@ describe("live routes", () => {
     expect(await request(deps(), "POST", "/api/live/call/end", { callId: "c1" })).toMatchObject({ status: 200, body: { call: { status: "ended" } } });
     expect((await request(deps(), "POST", "/api/live/call/end", { callId: "zz" })).status).toBe(404);
     expect((await request(deps(), "POST", "/api/live/call/end", {})).status).toBe(400);
+  });
+  it("ends a call from a pagehide beacon: a Blob with any content type, or none", async () => {
+    for (const type of ["text/plain;charset=UTF-8", "application/json"]) {
+      const d = deps();
+      expect((await request(d, "POST", "/api/live/call/end", JSON.stringify({ callId: "c1" }), { "content-type": type })).status).toBe(200);
+      expect(d.calls.end).toHaveBeenCalledWith("c1");
+    }
+  });
+  it("renews only the named call's lease on a heartbeat, and a read of the call renews nothing", async () => {
+    const d = deps();
+    expect(await request(d, "POST", "/api/live/call/heartbeat", { callId: "c1" })).toMatchObject({ status: 200, body: { call: { callId: "c1" } } });
+    expect(d.calls.heartbeat).toHaveBeenCalledWith("c1");
+    expect(await request(d, "POST", "/api/live/call/heartbeat", { callId: "zz" })).toEqual({ status: 404, body: { error: "That call is not running." } });
+    expect((await request(d, "POST", "/api/live/call/heartbeat", {})).status).toBe(400);
+    expect((await request(d, "POST", "/api/live/call/heartbeat", { callId: "c1", extra: 1 })).status).toBe(400);
+    const read = deps();
+    await request(read, "GET", "/api/live/call");
+    expect(read.calls.heartbeat).not.toHaveBeenCalled();
   });
   it("reports the current call, or none", async () => {
     expect(await request(deps(), "GET", "/api/live/call")).toMatchObject({ status: 200, body: { call: { callId: "c1" } } });
@@ -305,6 +325,7 @@ describe("a Fish Audio call", () => {
     expect(await request(d, "POST", "/api/live/relay", body({ events, wait: true }))).toEqual({ status: 200, body: { commands: [{ type: "close" }], closed: false } });
     expect(relay.receive).toHaveBeenCalledWith(events, undefined);
     expect(relay.poll).toHaveBeenCalledWith(0);
+    expect(d.calls.relayPolled).toHaveBeenCalledWith("fish_1");
   });
 
   it("holds a poll open only when the client asks to wait and reports nothing", async () => {
@@ -321,6 +342,7 @@ describe("a Fish Audio call", () => {
     expect((await request(d, "POST", "/api/live/relay", body({ sessionId: "other" }))).status).toBe(404);
     expect(relay.receive).not.toHaveBeenCalled();
     expect(relay.poll).not.toHaveBeenCalled();
+    expect(d.calls.relayPolled).not.toHaveBeenCalled();
   });
 
   it("refuses a report that is not one the client makes, before looking for the relay", async () => {

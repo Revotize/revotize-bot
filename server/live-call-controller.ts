@@ -23,6 +23,9 @@ export const FISH_ATTACH_TIMEOUT_MS = 25_000;
 export const CLOSE_TIMEOUT_MS = 5_000;
 export const IDLE_CHECK_MS = 15_000;
 export const STATUS_INTERVAL_MS = 30_000;
+/** A call whose client (src/lib/live-call-media.ts, a ping every 12 s) has not pinged this long is gone, a closed tab or killed
+ * app, and ends as `abandoned`: "is the client still here?", where the idle hang-up is "is anyone speaking?". */
+export const LIVE_LEASE_MS = 45_000;
 /** Time for the voice to say goodbye before a call the person asked to end is closed. */
 export const GOODBYE_MS = 4_000;
 const SOCKET_OPEN = 1;
@@ -175,6 +178,7 @@ interface Call {
   timers: Set<Timer>;
   consentTimer: Timer | null;
   idleTimer: ReturnType<typeof setInterval> | null;
+  /** A web page always pings, an older desktop or phone build may not: it holds a lease once it pinged. */ leased: boolean; leaseTimer: Timer | null;
   unsubscribe: (() => void) | null;
   closeWaiters: Array<() => void>;
   stats: { delegations: number; sentToBot: number; answers: number; approvals: number; notHeard: number; replies: number; seconds: number | null; errors: string[] };
@@ -270,6 +274,7 @@ export class LiveCallController {
       // Set before attach: a sideband that fails at once runs finish, which clears this interval.
       call.idleTimer = setInterval(() => this.guarded(call, () => this.checkIdle(call)), IDLE_CHECK_MS);
       call.idleTimer.unref?.();
+      if (call.leased) this.renewLease(call);
       this.attach(call, socket);
     } catch (error) {
       const sidebandOpened = call.socket !== null;
@@ -293,6 +298,16 @@ export class LiveCallController {
     await this.hangUp(call, "hung-up");
     return { ...call.state };
   }
+
+  /** The calling client is still here (its ping, or its relay poll): the lease runs again. Reading the call renews nothing. */
+  heartbeat(callId: string): LiveCallState | null {
+    const call = this.call;
+    if (!call || call.state.callId !== callId || call.state.status === "ended") return null;
+    call.leased = true;
+    this.renewLease(call);
+    return { ...call.state };
+  }
+  relayPolled(sessionId: string): void { if (this.call?.leased && this.call.sessionId === sessionId) this.renewLease(this.call); }
 
   async shutdown(): Promise<void> {
     const call = this.call;
@@ -361,6 +376,7 @@ export class LiveCallController {
       timers: new Set(),
       consentTimer: null,
       idleTimer: null,
+      leased: input.client === "web", leaseTimer: null,
       unsubscribe: null,
       closeWaiters: [],
       stats: { delegations: 0, sentToBot: 0, answers: 0, approvals: 0, notHeard: 0, replies: 0, seconds: null, errors: [] },
@@ -460,6 +476,15 @@ export class LiveCallController {
     } catch {
       this.recordError(call, "record");
     }
+  }
+
+  private renewLease(call: Call): void {
+    if (call.state.status === "ended" || call.state.status === "ending" || !call.sessionId) return;
+    if (call.leaseTimer) this.clear(call, call.leaseTimer);
+    call.leaseTimer = this.later(call, () => {
+      this.deps.log(`[live] call abandoned bot=${call.state.botId} client=${call.state.client}: no ping for ${LIVE_LEASE_MS / 1000}s`);
+      return this.hangUp(call, "abandoned");
+    }, LIVE_LEASE_MS);
   }
 
   private checkIdle(call: Call): void {

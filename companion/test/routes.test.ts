@@ -120,6 +120,7 @@ describe("what the app may do", () => {
     ["POST", "/api/tts/speak"],
     ["POST", "/api/live/session"],
     ["POST", "/api/live/call/end"],
+    ["POST", "/api/live/call/heartbeat"],
     ["GET", "/api/live/call"],
     ["PATCH", "/api/live/settings"],
     ["POST", "/api/live/relay"],

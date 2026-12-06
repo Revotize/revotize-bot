@@ -11,6 +11,7 @@ import { startGeminiLiveSession } from "./live-call-gemini";
 import { callVoice } from "./live-call-voice";
 import { spokenReplyStream } from "./spoken-reply-stream";
 import { listenLiveFrames } from "./live-events";
+import { relayLink } from "./relay-server";
 import { t } from "./i18n";
 
 export type LiveMediaPhase = "idle" | "starting" | "live" | "ending" | "ended" | "failed";
@@ -55,6 +56,10 @@ export interface LiveMediaDeps {
   startFish: FishSessionStarter;
   startGemini: FishSessionStarter<LiveGeminiSession>;
   startElevenLabs: FishSessionStarter<LiveElevenLabsSession>;
+  /** `navigator.sendBeacon` for a page that is going away; false when it can't be sent that way. */
+  beacon(path: string, body: string): boolean;
+  /** Runs `leaving` when the page goes away (pagehide); returns the listener's removal. */
+  onPageLeave(leaving: () => void): () => void;
 }
 
 const IDLE: LiveMediaState = {
@@ -67,6 +72,9 @@ const HEARD_CLEAR_MS = 2_500;
 const ENDED_NOTICE_MS = 4_000;
 const SERVER_CLOSE_GRACE_MS = 3_000;
 export const MEDIA_CONNECT_TIMEOUT_MS = 20_000;
+/** While a call runs its client pings the server this often; the server ends a call not pinged for LIVE_LEASE_MS
+ * (45 s, server/live-call-controller.ts), so a closed tab's call ends on its own. */
+export const LIVE_HEARTBEAT_MS = 12_000;
 
 class LiveUnsupportedError extends Error {}
 
@@ -102,6 +110,22 @@ const defaults: LiveMediaDeps = {
   startFish: startFishAgentSession,
   startGemini: startGeminiLiveSession,
   startElevenLabs: startElevenLabsLiveSession,
+  // Over the relay the request goes through this page's own link, which ends with it: no beacon there.
+  beacon: (path, body) => {
+    if (relayLink() || typeof globalThis.navigator?.sendBeacon !== "function") return false;
+    try {
+      return navigator.sendBeacon(path, new Blob([body], { type: "application/json" }));
+    } catch {
+      return false;
+    }
+  },
+  onPageLeave: (leaving) => {
+    const target = globalThis.window;
+    if (!target?.addEventListener) return () => {};
+    // pagehide, not unload: unload is deprecated and keeps the page out of the back/forward cache.
+    target.addEventListener("pagehide", leaving);
+    return () => target.removeEventListener("pagehide", leaving);
+  },
 };
 let deps: LiveMediaDeps = defaults;
 
@@ -120,6 +144,8 @@ let closeTimer: ReturnType<typeof setTimeout> | null = null;
 let connectTimer: ReturnType<typeof setTimeout> | null = null;
 let stopGestureWait: (() => void) | null = null;
 let stopCodexProgress: (() => void) | null = null;
+let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+let stopLeaveWatch: (() => void) | null = null;
 let serverCall: LiveCallState | null = null;
 let serverAttached = false;
 const watchers = new Set<() => void>();
@@ -270,6 +296,7 @@ export async function startLiveCall(target: { botId: string; threadId: string; p
     }
     const seen = serverCall;
     set({ callId: result.call.callId });
+    keepCallAlive(result.call.callId, mine);
     applyServerCall(result.call);
     // The SSE frame can overtake this response; it was ignored then because the id was not known yet.
     if (seen?.callId === result.call.callId) applyServerCall(seen);
@@ -316,6 +343,7 @@ async function startFishCall(target: { botId: string; threadId: string; provider
   }
   const seen = serverCall;
   set({ callId: result.call.callId });
+  keepCallAlive(result.call.callId, mine);
   const transport = result.transport;
   if (transport.type === "webrtc") throw new Error(t("call.live.dropped"));
   applyServerCall(result.call);
@@ -590,7 +618,41 @@ function stopCapturing() {
   fishConnected = false;
 }
 
+/** Pings the server while this call runs, so it knows this client is still here, and ends the call as the page goes away
+ * (a closed tab or window) instead of leaving it running until the lease runs out. Stopped by `release`. */
+function keepCallAlive(callId: string, mine: number) {
+  stopKeepingAlive();
+  const ping = () => {
+    if (mine !== generation) return;
+    void deps.request("/api/live/call/heartbeat", { method: "POST", body: JSON.stringify({ callId }), timeoutMs: 8_000 }).catch((error) => {
+      // The server no longer has this call (it ended while its frame was missed): show it ended.
+      if (mine === generation && state.callId === callId && error instanceof ApiError && error.status === 404) applyServerCall(null);
+    });
+  };
+  ping();
+  heartbeatTimer = setInterval(ping, LIVE_HEARTBEAT_MS);
+  stopLeaveWatch = deps.onPageLeave(() => {
+    if (mine !== generation || state.callId !== callId || !isLiveCallRunning(state.phase)) return;
+    endOnLeave(callId);
+  });
+}
+
+function stopKeepingAlive() {
+  if (heartbeatTimer) clearInterval(heartbeatTimer);
+  heartbeatTimer = null;
+  stopLeaveWatch?.();
+  stopLeaveWatch = null;
+}
+
+/** Best effort as the page goes away: a beacon, else a keepalive request (both survive the page); the lease covers a miss. */
+function endOnLeave(callId: string) {
+  const body = JSON.stringify({ callId });
+  if (deps.beacon("/api/live/call/end", body)) return;
+  void deps.request("/api/live/call/end", { method: "POST", body, keepalive: true }).catch(() => undefined);
+}
+
 function release() {
+  stopKeepingAlive();
   for (const timer of [heardTimer, closeTimer, noticeTimer, connectTimer]) if (timer) clearTimeout(timer);
   heardTimer = closeTimer = noticeTimer = connectTimer = null;
   stopGestureWait?.();

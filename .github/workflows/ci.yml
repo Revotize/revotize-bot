@@ -691,7 +691,18 @@ jobs:
       - name: Prove overlay-free X11 input routing
         run: dbus-run-session -- xvfb-run -a pnpm smoke:cua-x11-input
       - name: Package from the verified offline CUA stage
-        run: pnpm package:linux:offline
+        # electron-builder downloads Electron; a dropped connection (ECONNRESET) failed the revotize/features run
+        # 48653745324. Try up to three times, but only again when the failure was a network error.
+        run: |
+          for attempt in 1 2 3; do
+            if pnpm package:linux:offline 2>&1 | tee "$RUNNER_TEMP/package-linux.log"; then exit 0; fi
+            if [ "$attempt" -lt 3 ] && grep -qE "ECONNRESET|ETIMEDOUT|EAI_AGAIN|socket hang up" "$RUNNER_TEMP/package-linux.log"; then
+              echo "::warning::packaging hit a network error; trying again (attempt $attempt of 3)"
+              sleep 15
+              continue
+            fi
+            exit 1
+          done
       - run: node scripts/verify-linux-package.mjs
       - name: Match a normal Ubuntu package parent on the ephemeral runner
         run: |

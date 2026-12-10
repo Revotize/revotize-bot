@@ -98,6 +98,13 @@
       "owner": "Revotize",
       "reason": "Timing: failed at :241-243 in the revotize/features full-lane run 48627033536 (Dec 10); the rerun passed.",
       "since": "2026-12-10"
+    },
+    {
+      "file": "server/cloud-team-network-connector.e2e.test.ts",
+      "test": "an owner adds a connector with the Cloud's public address in its command, a User can't, and the program links with no session",
+      "owner": "Revotize",
+      "reason": "Timing: the connector showed online before it reported reaches/version, and after removal its output lacked the removal line, in the revotize/features full-lane run 48653745324 (Dec 10); flagged as a new flake.",
+      "since": "2026-12-10"
     }
   ]
 }

@@ -1,0 +1,299 @@
+# The Revotize fork's macOS lane. GitHub's hosted macOS runners have been short of capacity since November 2026, and a
+# macOS job that never gets a runner ends "cancelled", which turns the whole run red even when every test passed.
+# Every macOS job (the macOS smokes, the macOS vitest shards, and the macOS browser identity and browser driver jobs)
+# runs here instead of in ci.yml, with the same selection (scripts/ci-scope.mjs, splitMacosOut). A cancelled or failed
+# macOS job only reddens this advisory workflow; ci.yml's run and its `CI` gate judge Linux and Windows only. Nothing
+# here is required. Real macOS failures still show red on this workflow's checks.
+name: CI macOS (advisory)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  merge_group:
+  schedule:
+    - cron: "17 21 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-macos-${{ github.event_name == 'merge_group' && github.event.merge_group.head_ref || github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.event_name == 'push' && github.ref || format('{0}-{1}', github.event_name, github.ref) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  scope:
+    name: select macOS checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      macos_smokes: ${{ steps.scope.outputs.macos_smokes }}
+      macos_vitest: ${{ steps.scope.outputs.macos_vitest }}
+      macos_vitest_matrix: ${{ steps.scope.outputs.macos_vitest_matrix }}
+      macos_browser_identity: ${{ steps.scope.outputs.macos_browser_identity }}
+      macos_browser_driver: ${{ steps.scope.outputs.macos_browser_driver }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+      - name: Select checks for this change
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ci-scope.mjs
+
+  electron-smokes:
+    needs: scope
+    if: needs.scope.outputs.macos_smokes == 'true'
+    # Real Electron utility processes against disposable homes and fake CLIs.
+    # Never the live app. Each script prints its own evidence lines. Every
+    # PR's, push's and merge group's macOS checks live in this one job: macOS
+    # runners are the scarce ones, and each extra job pays its own queue wait
+    # and install.
+    name: macOS smokes (packaged server + Electron)
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@ff378ebe6b225b0680b81c1ad4498ae0d1d3a5e3 # v6.0.10
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Prepare Electron test runtime
+        run: node --input-type=commonjs -e "require('electron')"
+      - name: Packaged server smoke (macOS)
+        # Builds dist-server/ and runs a copy of it outside the repo; the
+        # phone-relay smoke below forks the same dist-server/index.js.
+        run: pnpm test:packaged-server
+      - name: Verify native approval mode transitions
+        run: pnpm exec electron scripts/smoke-approval-modes.cjs
+      - name: Verify app permissions and guarded display capture
+        run: node scripts/smoke-app-permissions.mjs
+      - name: Verify chat app frames stay sealed
+        run: node scripts/smoke-app-frames.mjs --engagement
+      - name: Verify paired phone authorization against packaged harness
+        # Forks dist-server/index.js, built by the packaged server step.
+        run: pnpm build:companion && pnpm exec electron scripts/smoke-phone-relay-auth.cjs
+      - name: Verify Send to My Cloud's login handoff over the real utility port
+        # Forks dist-server/index.js, built by the packaged server step.
+        run: pnpm exec electron scripts/smoke-login-handoff.cjs
+
+  macos-vitest:
+    # Admit the expensive runner fan-out only after the quick checks pass.
+    # A failing preflight still fails the required gates; nothing is waived.
+    needs: scope
+    if: needs.scope.outputs.macos_vitest == 'true'
+    # scripts/ci-scope.mjs picks the platforms and their shards: PRs run Linux,
+    # and Windows only when their change can break Windows or they carry the
+    # windows label (the account runs only five macOS jobs at a time), main
+    # pushes and merge groups Linux and Windows, and the full lane (nightly,
+    # manual runs, the release lane) all three. A pull request that
+    # cannot affect a platform's results leaves it out, one that changes
+    # only translations runs the locale tests alone, and one that changes only
+    # the renderer runs the renderer's tests in two shards. On a Boat VM the static
+    # job runs the Linux entries itself. Linux runs every file;
+    # Windows and macOS run every file but the e2e files that test only OMB's
+    # own logic (OMB_VITEST_E2E=host, scripts/testing/host-e2e.ts). The split
+    # is deterministic, so a failure names the same shard on every run, and
+    # the same --shard and OMB_VITEST_E2E reproduce it locally.
+    name: vitest (${{ matrix.os }}, ${{ matrix.part }})
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.scope.outputs.macos_vitest_matrix) }}
+    # The Linux shards stay on Ubuntu 24.04 while `ubuntu-latest` (still the
+    # matrix's name for them, in job names and release-ci) is 26.04. On 26.04
+    # an unprivileged bubblewrap works, so every Cloud-role e2e fixture starts
+    # boxed and the real-box *.linux tests run for the first time; on 24.04
+    # the box does not start, so they run unboxed or skip, as they always
+    # have here. Move to 26.04 once those suites pass with a real box.
+    runs-on: ${{ matrix.os == 'ubuntu-latest' && 'ubuntu-24.04' || matrix.os }}
+    # scripts/testing/duration-sequencer.ts splits each platform's files by
+    # their recorded seconds on that platform, about 6 minutes a Linux shard
+    # (four files at once); a Windows shard runs two files at once. The cap
+    # catches a hang, not normal suite growth; Windows runners are about 1.45x
+    # slower and vary more. A macOS shard runs one file at a time and took 24 to
+    # 30 minutes in December 2026, so its cap is 40; more shards would wait,
+    # since the account runs five macOS jobs at a time.
+    timeout-minutes: ${{ matrix.os == 'ubuntu-latest' && 25 || matrix.os == 'macos-latest' && 40 || 30 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@ff378ebe6b225b0680b81c1ad4498ae0d1d3a5e3 # v6.0.10
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Prepare Electron test runtime
+        # Electron lazily downloads its runtime on first import. Resolve it
+        # before Vitest starts so a cold download cannot consume the fixture
+        # timeout.
+        run: node --input-type=commonjs -e "require('electron')"
+      - name: Run tests
+        # The github-actions reporter turns each failure into an annotation
+        # on the PR, so the failing test and its assertion are readable
+        # without opening the job log.
+        env:
+          # scripts/testing/ci-retry-runner.ts records each listed flaky test
+          # that needed a retry here (the runner context is step-level only).
+          OMB_VITEST_RETRY_LOG: ${{ runner.temp }}/vitest-retries.jsonl
+          OMB_VITEST_E2E: ${{ matrix.e2e }}
+          OMB_VITEST_SUBSET: ${{ matrix.files }}
+          OMB_VITEST_WORKERS: ${{ matrix.workers }}
+        run: pnpm exec vitest run ${{ matrix.files }} --shard=${{ matrix.shard }}/${{ matrix.shards }} --reporter=default --reporter=github-actions
+      - name: Report flaky tests that needed a retry
+        # Known flakes (scripts/testing/ci-retry-list.json) get two retries in
+        # CI. A pass after a retry is still listed in the job summary, so the
+        # flake stays visible until its entry is fixed and removed.
+        if: ${{ !cancelled() }}
+        env:
+          OMB_VITEST_RETRY_LOG: ${{ runner.temp }}/vitest-retries.jsonl
+        run: node scripts/testing/ci-retry-summary.mjs
+      - name: Broker and Electron unit tests
+        if: matrix.node_tests
+        # About two minutes on macOS and Windows, which the duration sequencer
+        # counts against this shard; node --test has no overall deadline, so a
+        # file that never exits would otherwise hold the job to its cap.
+        timeout-minutes: 5
+        run: pnpm broker:test && pnpm test:electron
+
+  macos-browser-identity:
+    needs: scope
+    if: needs.scope.outputs.macos_browser_identity == 'true'
+    # Advisory, outside the required gate: the pinned agent-browser drives a
+    # real Chrome for Testing through OMB's launcher and identity connection
+    # (scripts/testing/browser-identity.e2e.test.ts): a 1280x720 page whose
+    # user agent and client hints are the browser's own in the page, a
+    # worker, a service worker and a cross-site frame. On Windows this is
+    # also the check that the 0.36.0-omb.1 engine starts Chrome through the
+    # generated batch file. browser-passkey.e2e.test.ts: a passkey step's
+    # request ends at once there, so Try another way works. The same
+    # platforms as the vitest matrix.
+    name: browser identity (macos-latest)
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@ff378ebe6b225b0680b81c1ad4498ae0d1d3a5e3 # v6.0.10
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Let Chrome build its sandbox on this runner
+        if: runner.os == 'Linux'
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: Drive a real Chrome through the launcher
+        env:
+          OMB_UI_E2E: "1"
+        # One file at a time: a runner's first Chrome launch is slow (on Windows it waits for a scan of the binary), and two
+        # at once ran the identity probe past its 30 s.
+        run: pnpm exec vitest run scripts/testing/browser-identity.e2e.test.ts scripts/testing/browser-passkey.e2e.test.ts --no-file-parallelism
+
+  macos-browser-driver:
+    needs: scope
+    if: needs.scope.outputs.macos_browser_driver == 'true'
+    # Advisory, outside the CI gate until it has run green for a while: the
+    # omb-cdp S4 conformance suites and the new browser's checklist and viewer
+    # suites on the runner's own Google Chrome (PRs run Linux, and Windows
+    # where the vitest shards do; the full lane all three; pushes to main and
+    # merge groups leave it out), then on Linux inside the server image's
+    # runtime as a non-root user. Every S4 suite also fails when its trace holds Runtime.enable or
+    # another forbidden CDP method (docs/ci.md).
+    name: browser driver S4 (macos-latest)
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@ff378ebe6b225b0680b81c1ad4498ae0d1d3a5e3 # v6.0.10
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Let Chrome build its sandbox on this runner, and give it a display
+        # Ubuntu 24.04 restricts unprivileged user namespaces; Chrome's own
+        # documented fix for 23.10+. The sandbox itself stays on. Xvnc and
+        # bubblewrap run the desktop view's suite (server/browser/desktop): its
+        # own private displays, and Chrome's lock-down policy for each display's
+        # Chrome alone, which the suite proves from Chrome's own address bar.
+        if: runner.os == 'Linux'
+        # Ubuntu 25.04+ also confines what bubblewrap starts (AppArmor's
+        # bwrap-userns-restrict: its children get no capabilities, so Chrome
+        # cannot build its own sandbox under bwrap and exits with SIGTRAP).
+        # A Cloud is Debian with no AppArmor, so the suite runs as there.
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          sudo apt-get update && sudo apt-get install -y xvfb tigervnc-standalone-server bubblewrap
+          if [ -f /etc/apparmor.d/bwrap-userns-restrict ]; then sudo apparmor_parser -R /etc/apparmor.d/bwrap-userns-restrict; fi
+      - name: Keep the runner's Google Chrome as it is for the whole run
+        # The macOS image's Chrome is older than Google's release, and about
+        # 30 s after Chrome first runs it starts its bundled GoogleUpdater,
+        # which swaps the new version into the app a minute later (155.0.8059.40
+        # to .85 in October 2026): a launch inside the swap fails at once, and
+        # a profile the new version opened is refused by the identity read
+        # from the old one. The locked bundle keeps the binary under test fixed.
+        if: runner.os == 'macOS'
+        run: |
+          chflags -R uchg "/Applications/Google Chrome.app"
+          defaults read "/Applications/Google Chrome.app/Contents/Info.plist" CFBundleShortVersionString | tee "$RUNNER_TEMP/chrome-version"
+      - name: S4 on the runner's Google Chrome
+        # The headed-identity case needs a display, which Linux runners get from Xvfb.
+        env:
+          OMB_CDP_E2E: "1"
+          # The desktop view's suite keeps pictures of its private display here; a failed run uploads them.
+          DESKTOP_E2E_SHOTS: ${{ runner.temp }}/desktop-e2e-pictures
+        shell: bash
+        run: |
+          run=(pnpm exec vitest run server/browser/cdp/s4- server/browser/checklist.e2e server/browser/passkey-wall.e2e server/browser/viewers/viewers.e2e server/browser/viewers/stream-v2.e2e server/browser/desktop/desktop.e2e --reporter=verbose --silent=false --reporter=github-actions)
+          if [ "$RUNNER_OS" = "Linux" ]; then xvfb-run -a "${run[@]}"; else "${run[@]}"; fi
+      - name: Upload the desktop view's pictures on failure
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: failure() && runner.os == 'Linux'
+        with:
+          name: desktop-e2e-pictures-${{ matrix.os }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/desktop-e2e-pictures/
+          if-no-files-found: warn
+          retention-days: 7
+      - name: The runner's Google Chrome did not change during the run
+        if: ${{ !cancelled() && runner.os == 'macOS' }}
+        run: test "$(defaults read "/Applications/Google Chrome.app/Contents/Info.plist" CFBundleShortVersionString)" = "$(cat "$RUNNER_TEMP/chrome-version")"
+      - name: S4 inside the server image's runtime, as its own user
+        # maus, with its real home, as the server runs there. The image's
+        # Chrome for Testing has no setuid sandbox helper yet, so this leg
+        # runs with the operator opt-out; the host legs keep the sandbox.
+        # Vitest writes its bundled config beside it and its cache under
+        # node_modules/.vite, so those two places are opened to maus. It runs
+        # even when the host leg failed: they test different Chromes.
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        run: |
+          docker build --target runtime -t omb-runtime:s4 .
+          mkdir -p node_modules/.vite && chmod a+w . node_modules/.vite
+          docker run --rm --init --shm-size=512m --user maus -e CI=true \
+            -e OMB_CDP_CHROME=/opt/openmausbot-browser/chrome -e OMB_CDP_HOST=container -e OMB_BROWSER_SANDBOX=0 \
+            -v "$PWD:/src" -w /src omb-runtime:s4 \
+            node node_modules/vitest/vitest.mjs run server/browser/cdp/s4- server/browser/checklist.e2e server/browser/passkey-wall.e2e server/browser/viewers/viewers.e2e server/browser/viewers/stream-v2.e2e --reporter=verbose --silent=false

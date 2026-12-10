@@ -55,7 +55,7 @@ function run(directory: string, event: string, payload: unknown) {
   });
   expect(result.error).toBeUndefined();
   expect(result.status, result.stderr).toBe(0);
-  return { output: outputs(readFileSync(outputPath, "utf8")), stderr: result.stderr };
+  return { output: withoutMacosLane(outputs(readFileSync(outputPath, "utf8"))), stderr: result.stderr };
 }
 
 /** The GITHUB_OUTPUT lines ci-scope wrote, each value parsed. */
@@ -72,6 +72,27 @@ const staticOnly = (oses: string[], build: boolean) => ({ jobs: build ? ["build"
 /** What a push to main and a merge group run: Linux's and Windows' shards, the macOS smokes and the short Linux checks. */
 const MAIN_JOBS = ["build", "vitest", "behavior-evals", "packaged-server", "electron-smokes", "foss", "control-plane", "ui-smoke", "browser-identity"];
 const mainLane = () => ({ jobs: MAIN_JOBS, vitest_os: MAIN, packaged_server_os: MAIN, vitest_matrix: vitestMatrix(MAIN) });
+
+
+/** Revotize fork: ci-scope moves the macOS jobs to ci-macos.yml (splitMacosOut). These tests check the selection before
+ * that split, rebuilt from the split outputs; the split itself has its own tests below. */
+function withoutMacosLane(out: Record<string, any>) {
+  const { macos_smokes, macos_vitest, macos_vitest_matrix, macos_browser_identity, macos_browser_driver, ...rest } = out;
+  const jobs: string[] = [...rest.jobs];
+  if (macos_smokes && !jobs.includes("electron-smokes")) jobs.push("electron-smokes");
+  if (macos_vitest && !jobs.includes("vitest")) jobs.push("vitest");
+  const matrix = [...(macos_vitest ? macos_vitest_matrix.include : []), ...rest.vitest_matrix.include]
+    .sort((a, b) => ALL_OS.indexOf(a.os) - ALL_OS.indexOf(b.os));
+  const oses: string[] = [...rest.vitest_os];
+  const macBrowser = macos_browser_identity || macos_browser_driver || macos_vitest;
+  if (macBrowser && !oses.includes("macos-latest")) oses.push("macos-latest");
+  return {
+    ...rest,
+    jobs: SELECTABLE_JOBS.filter((job) => jobs.includes(job)),
+    vitest_matrix: { include: matrix },
+    vitest_os: ALL_OS.filter((os) => oses.includes(os)),
+  };
+}
 
 describe("vitest matrix", () => {
   it("gives Linux and Windows eight shards each and macOS four, and only Linux every e2e file", () => {
@@ -474,7 +495,7 @@ describe("the Linux work in the static job, on a Boat VM", () => {
       env: { ...process.env, GITHUB_EVENT_NAME: "pull_request", GITHUB_EVENT_PATH: eventPath, GITHUB_OUTPUT: outputPath, OMB_CI_LINUX_IN_STATIC: "true" },
     });
     expect(result.status, result.stderr).toBe(0);
-    expect(outputs(readFileSync(outputPath, "utf8"))).toEqual(moveLinuxIntoStatic(ciOutputs(selectCiScope(["src/App.tsx"]), LINUX)));
+    expect(withoutMacosLane(outputs(readFileSync(outputPath, "utf8")))).toEqual(moveLinuxIntoStatic(ciOutputs(selectCiScope(["src/App.tsx"]), LINUX)));
     expect(result.stdout).toContain("this job runs 2 Linux vitest lane(s)");
   });
 });
@@ -921,7 +942,7 @@ async function runPush(directory: string, payload: unknown, env: Record<string, 
     execFile(process.execPath, [script], { cwd: directory, env: childEnv as NodeJS.ProcessEnv, encoding: "utf8", timeout: 10_000 },
       (error, _stdout, stderr) => (error ? reject(new Error(`${error.message}\n${stderr}`)) : resolve(stderr)));
   });
-  return { output: outputs(readFileSync(outputPath, "utf8")), stderr };
+  return { output: withoutMacosLane(outputs(readFileSync(outputPath, "utf8"))), stderr };
 }
 
 describe("CI scope CLI on a push to main", () => {
@@ -1072,7 +1093,7 @@ describe("CI scope CLI on a pull request's Windows jobs", () => {
       execFile(process.execPath, [script], { cwd: directory, env: childEnv, encoding: "utf8", timeout: 10_000 },
         (error, out, err) => (error ? reject(new Error(`${error.message}\n${err}`)) : resolve({ stdout: out, stderr: err })));
     });
-    return { output: outputs(readFileSync(outputPath, "utf8")), stdout, stderr };
+    return { output: withoutMacosLane(outputs(readFileSync(outputPath, "utf8"))), stdout, stderr };
   }
 
   const serverJobs = (oses: string[]) => ({ jobs: SERVER_JOBS, vitest_os: oses, packaged_server_os: oses, vitest_matrix: vitestMatrix(oses) });

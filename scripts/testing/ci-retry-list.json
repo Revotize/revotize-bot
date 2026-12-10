@@ -84,6 +84,20 @@
       "owner": "milind-soni",
       "reason": "Failed under parallel load locally (Dec 4, 1 of 7 runs) and earlier under 5 workers; passes alone.",
       "since": "2026-12-04"
+    },
+    {
+      "file": "server/stop-stops-helpers.e2e.test.ts",
+      "test": "stops the teammates working for a request when the person stops the chat that asked, with no late results",
+      "owner": "Revotize",
+      "reason": "Timing: expected true to be false at :44 in the main full-lane run 48629493799 (Dec 10); the rerun passed.",
+      "since": "2026-12-10"
+    },
+    {
+      "file": "server/headless-cli.e2e.test.ts",
+      "test": "openmausbot headless: team apply → run --wait job → export > stops a job whose teammate hangs when its time runs out, the teammate included",
+      "owner": "Revotize",
+      "reason": "Timing: failed at :241-243 in the revotize/features full-lane run 48627033536 (Dec 10); the rerun passed.",
+      "since": "2026-12-10"
     }
   ]
 }

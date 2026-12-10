@@ -536,6 +536,32 @@ export function ciOutputs({ checks }, oses) {
   };
 }
 
+/** The Revotize fork runs every macOS job in its own workflow (ci-macos.yml), so a macOS job GitHub cancels for lack of
+ * a macOS runner never makes this workflow's run or its `CI` gate read failed. ci.yml keeps the Linux and Windows
+ * entries of the vitest matrix and of the browser jobs' platforms; ci-macos.yml takes the macOS ones
+ * (`macos_vitest_matrix`). An empty matrix is refused by GitHub, so a job left without entries keeps its old matrix and
+ * is skipped by its `if` instead (its id leaves `jobs`). */
+export function splitMacosOut(outputs) {
+  const isMac = (os) => os === "macos-latest";
+  const vitest = outputs.vitest_matrix.include;
+  const keep = vitest.filter((entry) => !isMac(entry.os));
+  const mac = vitest.filter((entry) => isMac(entry.os));
+  const runsVitest = outputs.jobs.includes("vitest");
+  const oses = outputs.vitest_os.filter((os) => !isMac(os));
+  return {
+    ...outputs,
+    jobs: outputs.jobs.filter((job) => job !== "electron-smokes" && !(job === "vitest" && runsVitest && keep.length === 0)),
+    vitest_matrix: keep.length > 0 ? { include: keep } : outputs.vitest_matrix,
+    vitest_os: oses.length > 0 ? oses : outputs.vitest_os,
+    macos_smokes: outputs.jobs.includes("electron-smokes"),
+    macos_browser_identity: outputs.jobs.includes("browser-identity") && outputs.vitest_os.includes("macos-latest"),
+    macos_browser_driver: outputs.jobs.includes("browser-driver") && outputs.vitest_os.includes("macos-latest"),
+    macos_vitest: runsVitest && mac.length > 0,
+    // GitHub refuses an empty matrix, even for a skipped job.
+    macos_vitest_matrix: mac.length > 0 ? { include: mac } : vitestMatrix(["macos-latest"]),
+  };
+}
+
 /** The outputs for a static job that does the Linux work itself (on a Boat VM, `OMB_CI_LINUX_IN_STATIC`): the Linux
  * vitest entries, behavior evals and the Linux packaged server smoke become `linux_lanes`
  * (scripts/ci-linux-lanes.mjs), and the jobs left with nothing to run drop out of the selection. */
@@ -693,7 +719,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     }
   }
   const linuxInStatic = process.env.OMB_CI_LINUX_IN_STATIC === "true";
-  const outputs = linuxInStatic ? moveLinuxIntoStatic(ciOutputs(scope, vitestOs)) : ciOutputs(scope, vitestOs);
+  const outputs = splitMacosOut(linuxInStatic ? moveLinuxIntoStatic(ciOutputs(scope, vitestOs)) : ciOutputs(scope, vitestOs));
   console.log(`CI scope: ${scope.areas.join(", ")} -> ${outputs.jobs.join(", ") || "static checks only"}`);
   if (linuxInStatic) {
     const { vitest, evals, packaged_server: packaged } = outputs.linux_lanes;

@@ -7,7 +7,7 @@ import { SELECTABLE_JOBS, vitestMatrix } from "./ci-scope.mjs";
 import { interpolate } from "./testing/github-expression.ts";
 
 const workflow = parse(readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8"));
-const requiredRuntimeJobs = ["build", "vitest", "behavior-evals", "packaged-server", "windows-cua", "electron-smokes"];
+const requiredRuntimeJobs = ["build", "vitest", "behavior-evals", "packaged-server", "windows-cua"];
 
 function runGate(needs: Record<string, unknown>) {
   // Execute the actual gate, not a duplicate of its success/failure logic.
@@ -120,8 +120,11 @@ describe("CI concurrency", () => {
     const macosJobs = Object.entries(workflow.jobs as Record<string, { "runs-on": string; strategy?: { matrix?: { os?: unknown } } }>)
       .filter(([, job]) => job["runs-on"] === "macos-latest" || JSON.stringify(job.strategy?.matrix?.os ?? "").includes("macos"))
       .map(([name]) => name);
-    expect(macosJobs.sort()).toEqual(["electron-smokes"]);
-    const smokes = workflow.jobs["electron-smokes"].steps.map((step: { run?: string }) => step.run);
+    // Revotize fork: every macOS job runs in ci-macos.yml, so a macOS job GitHub cancels for lack of a runner never
+    // reddens this workflow's run or its CI gate.
+    expect(macosJobs.sort()).toEqual([]);
+    const macos = parse(readFileSync(new URL("../.github/workflows/ci-macos.yml", import.meta.url), "utf8"));
+    const smokes = macos.jobs["electron-smokes"].steps.map((step: { run?: string }) => step.run);
     expect(smokes).toContain("pnpm test:packaged-server");
   });
 
@@ -330,7 +333,7 @@ describe("CI concurrency", () => {
     }
     // ci-scope selects exactly the jobs the workflow has.
     expect(Object.keys(workflow.jobs).filter((name) => !["static", "gate", "deploy-composio-broker"].includes(name)).sort())
-      .toEqual([...SELECTABLE_JOBS].sort());
+      .toEqual(SELECTABLE_JOBS.filter((name) => name !== "electron-smokes").sort());
   });
 
   it("pins every external action to a full commit SHA", () => {

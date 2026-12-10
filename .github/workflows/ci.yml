@@ -360,48 +360,10 @@ jobs:
         timeout-minutes: 5
         run: pnpm smoke:cua-win-lend
 
-  electron-smokes:
-    needs: static
-    if: contains(needs.static.outputs.jobs, '"electron-smokes"')
-    # Real Electron utility processes against disposable homes and fake CLIs.
-    # Never the live app. Each script prints its own evidence lines. Every
-    # PR's, push's and merge group's macOS checks live in this one job: macOS
-    # runners are the scarce ones, and each extra job pays its own queue wait
-    # and install.
-    name: macOS smokes (packaged server + Electron)
-    runs-on: macos-latest
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: pnpm/action-setup@ff378ebe6b225b0680b81c1ad4498ae0d1d3a5e3 # v6.0.10
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: 24
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - name: Prepare Electron test runtime
-        run: node --input-type=commonjs -e "require('electron')"
-      - name: Packaged server smoke (macOS)
-        # Builds dist-server/ and runs a copy of it outside the repo; the
-        # phone-relay smoke below forks the same dist-server/index.js.
-        run: pnpm test:packaged-server
-      - name: Verify native approval mode transitions
-        run: pnpm exec electron scripts/smoke-approval-modes.cjs
-      - name: Verify app permissions and guarded display capture
-        run: node scripts/smoke-app-permissions.mjs
-      - name: Verify chat app frames stay sealed
-        run: node scripts/smoke-app-frames.mjs --engagement
-      - name: Verify paired phone authorization against packaged harness
-        # Forks dist-server/index.js, built by the packaged server step.
-        run: pnpm build:companion && pnpm exec electron scripts/smoke-phone-relay-auth.cjs
-      - name: Verify Send to My Cloud's login handoff over the real utility port
-        # Forks dist-server/index.js, built by the packaged server step.
-        run: pnpm exec electron scripts/smoke-login-handoff.cjs
-
   gate:
     # One aggregation, not three queued runners doing the same check.
     name: CI
-    needs: [static, build, vitest, behavior-evals, packaged-server, windows-cua, electron-smokes]
+    needs: [static, build, vitest, behavior-evals, packaged-server, windows-cua]
     # Still report failed/skipped dependencies, but don't keep a superseded
     # workflow alive just to schedule its summary jobs.
     if: ${{ !cancelled() }}

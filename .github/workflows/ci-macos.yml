@@ -7,14 +7,10 @@
 name: CI macOS (advisory)
 
 on:
+  # Manual only (Revotize fork). GitHub cancels macOS jobs that never get a runner, and a cancelled job makes the whole
+  # run conclude "failure" even with continue-on-error, which emails "Run failed". Running this lane only when someone
+  # starts it keeps those emails from pushes, pull requests and the nightly run.
   workflow_dispatch:
-  push:
-    branches: [main]
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-  merge_group:
-  schedule:
-    - cron: "17 21 * * *"
 
 permissions:
   contents: read
@@ -63,6 +59,8 @@ jobs:
     # and install.
     name: macOS smokes (packaged server + Electron)
     runs-on: macos-latest
+    # A failed macOS test shows on this job but does not make the run conclude failure.
+    continue-on-error: true
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -120,6 +118,8 @@ jobs:
     # the box does not start, so they run unboxed or skip, as they always
     # have here. Move to 26.04 once those suites pass with a real box.
     runs-on: ${{ matrix.os == 'ubuntu-latest' && 'ubuntu-24.04' || matrix.os }}
+    # A failed macOS test shows on this job but does not make the run conclude failure.
+    continue-on-error: true
     # scripts/testing/duration-sequencer.ts splits each platform's files by
     # their recorded seconds on that platform, about 6 minutes a Linux shard
     # (four files at once); a Windows shard runs two files at once. The cap
@@ -187,6 +187,8 @@ jobs:
       matrix:
         os: [macos-latest]
     runs-on: ${{ matrix.os }}
+    # A failed macOS test shows on this job but does not make the run conclude failure.
+    continue-on-error: true
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -224,6 +226,8 @@ jobs:
       matrix:
         os: [macos-latest]
     runs-on: ${{ matrix.os }}
+    # A failed macOS test shows on this job but does not make the run conclude failure.
+    continue-on-error: true
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

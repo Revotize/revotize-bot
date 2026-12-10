@@ -1,0 +1,32 @@
+# Merge with compose.yaml on CasaOS after the image is built and weights are copied.
+#   docker compose -f compose.yaml -f compose.kokoro.yaml up -d
+# Do not publish ports. rb reaches this at http://kokoro:8880 on the compose network.
+# Do not recreate dind when adding this service. Ping Charlie before any CasaOS build.
+services:
+  kokoro:
+    build:
+      context: ./kokoro
+    image: revotize-bot-kokoro:v1.0
+    restart: unless-stopped
+    mem_limit: 1500m
+    cpus: 1.5
+    cpu_shares: 256
+    environment:
+      KOKORO_THREADS: "2"
+      DEFAULT_VOICE: bf_emma
+      KOKORO_MODEL: /models/kokoro-v1.0.onnx
+      KOKORO_VOICES: /models/voices-v1.0.bin
+    volumes:
+      - /DATA/AppData/revotize-bot/kokoro:/models:ro
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8880/health')",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s

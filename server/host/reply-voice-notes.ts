@@ -38,8 +38,8 @@ export function endedTurnNoteWords(reply: string, ending: string, max = VOICE_NO
 export interface ReplyVoiceNoteDeps {
   store: Pick<Store, "messagesFor" | "activePath" | "patchMessage" | "appendMessage" | "insertMessageAfter">;
   config(): AppConfig;
-  voiceReady(cfg: AppConfig, voice?: string): boolean;
-  speak(cfg: AppConfig, text: string, voice?: string): Promise<{ bytes: Uint8Array | Buffer; mime: string }>;
+  voiceReady(cfg: AppConfig, voice?: string, override?: import("../tts/index.ts").TtsOverride): boolean;
+  speak(cfg: AppConfig, text: string, voice?: string, override?: import("../tts/index.ts").TtsOverride): Promise<{ bytes: Uint8Array | Buffer; mime: string }>;
   save(bytes: Buffer, mime: string): { path: string; mime: string };
   remove(path: string): void;
   redact(text: string): string;
@@ -98,10 +98,10 @@ export function createReplyVoiceNotes(deps: ReplyVoiceNoteDeps) {
       ? endedTurnNoteWords(reply, serverLine(deps.language(turn.threadId), "server.voice.turnEnded", { reason: deps.redact(failure) }))
       : replyNoteWords(reply);
     if (!words) return;
-    if (!deps.voiceReady(cfg, turn.bot.voice)) return tellOnce(turn.bot, turn.threadId, "server.voice.noNoteNoVoice");
+    if (!deps.voiceReady(cfg, turn.bot.voice, turn.bot.ttsProvider)) return tellOnce(turn.bot, turn.threadId, "server.voice.noNoteNoVoice");
     let saved: { path: string; mime: string } | undefined;
     try {
-      const spoken = await deps.speak(cfg, words, turn.bot.voice);
+      const spoken = await deps.speak(cfg, words, turn.bot.voice, turn.bot.ttsProvider);
       saved = deps.save(Buffer.from(spoken.bytes), spoken.mime);
     } catch (error) {
       return tellOnce(turn.bot, turn.threadId, "server.voice.noNoteFailed", { reason: (error instanceof Error ? error.message : String(error)).slice(0, 200) });

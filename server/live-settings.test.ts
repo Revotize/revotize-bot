@@ -349,6 +349,11 @@ describe("Live calls through Gemini", () => {
       expect(liveSettingsFor(ready)).not.toHaveProperty("freeTalk");
       expect(liveCallSettings({ ...ready, tts: { geminiKey: "g", provider: "fish" } } as AppConfig, {}).verbatim).toBe(false);
       expect(liveCallSettings({ ...ready, live: { provider: "fish" } } as AppConfig, { voice: "Samantha" }).verbatim).toBe(false);
+      expect(liveCallSettings({ ...ready, live: { ...gemini, freeTalk: true } } as AppConfig, { voice: "Samantha", callSpeech: "own-voice" }).verbatim).toBe(true);
+      expect(liveCallSettings(ready, { voice: "Samantha", callSpeech: "gemini-live" }).verbatim).toBe(false);
+      expect(liveCallSettings({ ...ready, tts: { geminiKey: "g", provider: "gemini", voice: "Kore" } } as AppConfig, {
+        voice: "bf_emma", callSpeech: "own-voice", ttsProvider: { provider: "chatterbox", baseUrl: "http://kokoro:8880" },
+      }).verbatim).toBe(true);
     } finally {
       voices.mockRestore();
     }

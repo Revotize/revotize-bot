@@ -406,6 +406,30 @@ describe("PATCH /api/bots/:id liveVoice", () => {
   });
 });
 
+describe("PATCH /api/bots/:id callSpeech and ttsProvider", () => {
+  it("saves own-voice and a Chatterbox server, and clears them", async () => {
+    const { store, bot, patch } = fixture();
+    const ttsProvider = { provider: "chatterbox" as const, baseUrl: "http://kokoro:8880", model: "kokoro" };
+    expect((await patch(bot.id, { callSpeech: "own-voice", ttsProvider })).status).toBe(200);
+    expect(store.bot(bot.id)?.callSpeech).toBe("own-voice");
+    expect(store.bot(bot.id)?.ttsProvider).toEqual(ttsProvider);
+    expect((await patch(bot.id, { callSpeech: "gemini-live" })).status).toBe(200);
+    expect(store.bot(bot.id)?.callSpeech).toBe("gemini-live");
+    expect((await patch(bot.id, { callSpeech: null, ttsProvider: null })).status).toBe(200);
+    expect(store.bot(bot.id)?.callSpeech).toBeUndefined();
+    expect(store.bot(bot.id)?.ttsProvider).toBeUndefined();
+  });
+
+  it("refuses a callSpeech that is not gemini-live or own-voice, and a Chatterbox row without an address", async () => {
+    const { store, bot, patch } = fixture();
+    expect((await patch(bot.id, { callSpeech: "free-talk" })).status).toBe(400);
+    expect((await patch(bot.id, { ttsProvider: { provider: "chatterbox" } })).status).toBe(400);
+    expect((await patch(bot.id, { ttsProvider: { provider: "nope" } })).status).toBe(400);
+    expect(store.bot(bot.id)?.callSpeech).toBeUndefined();
+    expect(store.bot(bot.id)?.ttsProvider).toBeUndefined();
+  });
+});
+
 describe("PATCH /api/bots/:id alwaysAllow", () => {
   it("stores the list once each, and refuses a list over the limit instead of cutting it", async () => {
     const { store, bot, patch } = fixture();

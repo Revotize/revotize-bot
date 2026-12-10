@@ -54,7 +54,8 @@ export function createWebhookRoomPost(deps: WebhookRoomDeps): Pick<WebhookManage
       voiceAllowed: (botId) => store.bot(botId)?.voiceNotes !== false,
       synthesize: async (botId, text) => {
         try {
-          const audio = await tts.speak(cfg, text, store.bot(botId)?.voice);
+          const spoken = store.bot(botId);
+          const audio = await tts.speak(cfg, text, spoken?.voice, undefined, undefined, spoken?.ttsProvider);
           return { bytes: Buffer.from(audio.bytes), mime: audio.mime };
         } catch (error) {
           if (error instanceof tts.NoVoiceConfigured) fail(409, `The voice note could not be made: ${error.message}`);

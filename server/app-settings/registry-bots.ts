@@ -5,7 +5,7 @@ import { z } from "zod";
 import { approvalModeFor, type ApprovalMode } from "../../shared/approval-mode.ts";
 import { BOT_PROFILE_LIMITS } from "../../shared/bot-profile.ts";
 import { TOOL_GROUP_LABELS, TOOL_GROUPS, type ToolGroup } from "../../shared/tool-groups.ts";
-import { EFFORT_LEVELS, MAUS_COLOR_NAMES } from "../../shared/wire.ts";
+import { BOT_TTS_PROVIDERS, EFFORT_LEVELS, MAUS_COLOR_NAMES } from "../../shared/wire.ts";
 import type { BotRecord } from "../store.ts";
 import { withoutKeys, type BatchWriteResult, type RegistryDeps, type SettingEntry, type WritableSpec } from "./registry.ts";
 
@@ -41,6 +41,17 @@ const OTHER = {
   speakReplies: { label: "spoken replies", value: z.boolean(), shown: onOff, was: (one: BotRecord) => set(one.speakReplies) },
   replyStyle: { label: "reply style", value: z.enum(["default", "conversational"]), shown: String, was: (one: BotRecord) => one.replyStyle ?? "default" },
   voice: { label: "voice", value: z.string().max(BOT_PROFILE_LIMITS.voice), shown: String, was: (one: BotRecord) => one.voice ?? "" },
+  callSpeech: { label: "Live call speech", value: z.enum(["gemini-live", "own-voice"]).nullable(), shown: (value: unknown) => value === "own-voice" ? "this bot's read-aloud voice" : value === "gemini-live" ? "Gemini's voice" : "the app's setting", was: (one: BotRecord) => one.callSpeech ?? null },
+  ttsProvider: {
+    label: "voice service",
+    value: z.object({ provider: z.enum(BOT_TTS_PROVIDERS), baseUrl: z.string().max(2048).optional(), model: z.string().max(200).optional() }).strict().nullable(),
+    shown: (value: unknown) => {
+      if (!value || typeof value !== "object") return "the app's voice service";
+      const row = value as { provider?: string; baseUrl?: string; model?: string };
+      return [row.provider, row.model, row.baseUrl].filter(Boolean).join(" ");
+    },
+    was: (one: BotRecord) => one.ttsProvider ?? null,
+  },
   voiceNotes: { label: "voice notes", value: z.boolean(), shown: onOff, was: (one: BotRecord) => on(one.voiceNotes) },
   voiceNoteEveryReply: { label: "a voice note with every reply", value: z.boolean().nullable(), shown: onOff, was: (one: BotRecord) => one.voiceNoteEveryReply ?? null },
   memoryEnabled: { label: "memory", value: z.boolean(), shown: onOff, was: (one: BotRecord) => on(one.memoryEnabled) },

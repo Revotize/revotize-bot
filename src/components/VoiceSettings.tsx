@@ -66,7 +66,8 @@ export function VoiceSettings({
   const [deviceProvider, setDeviceProvider] = useState<RemoteVoiceProvider>(() => remoteVoiceProvider());
   const [deviceVoice, setDeviceVoice] = useState(() => remoteSystemVoice(bot.id));
   const usesLocalSystem = localMacClient && deviceProvider === "system";
-  const provider = tts?.provider ?? "elevenlabs";
+  const workspaceProvider = tts?.provider ?? "elevenlabs";
+  const provider = bot.ttsProvider?.provider ?? workspaceProvider;
   const searchable = (provider === "fish" || provider === "elevenlabs" || provider === "gemini" || provider === "cartesia") && !usesLocalSystem;
   const voiceSearch = searchable && provider !== "gemini" ? searchedQuery : "";
   const pickedVoice = searchable && provider !== "gemini" ? (bot.voice ?? "") : "";
@@ -108,7 +109,7 @@ export function VoiceSettings({
   const windowsVoices = capabilities.host.platform === "win32";
   const systemVoicesAvailable = capabilities.host.platform === "darwin" || windowsVoices;
   const builtInLabel = t(windowsVoices ? "voice.windowsBuiltIn" : "voice.macBuiltIn");
-  const hostConfigured = Boolean(tts?.configured);
+  const hostConfigured = Boolean(tts?.configured) || Boolean(bot.ttsProvider?.provider);
   const included = Boolean(tts?.included);
   const configured = usesLocalSystem || hostConfigured;
 
@@ -160,6 +161,7 @@ export function VoiceSettings({
     const params = new URLSearchParams();
     if (voiceSearch) params.set("q", voiceSearch);
     if ((provider === "fish" || provider === "cartesia") && pickedVoice) params.set("current", pickedVoice);
+    if (bot.id) params.set("botId", bot.id);
     const query = params.toString();
     api(`/api/tts/voices${query ? `?${query}` : ""}`)
       .then((r: { voices?: typeof voices; error?: string }) => {
@@ -172,7 +174,7 @@ export function VoiceSettings({
     return () => {
       alive = false;
     };
-  }, [hostConfigured, provider, usesLocalSystem, voiceSearch, pickedVoice]);
+  }, [bot.id, hostConfigured, provider, usesLocalSystem, voiceSearch, pickedVoice]);
 
   const chooseDeviceProvider = (next: RemoteVoiceProvider) => {
     setRemoteVoiceProvider(next);
@@ -213,7 +215,7 @@ export function VoiceSettings({
   };
 
   const setProvider = (next: NonNullable<NonNullable<ConfigStatus["tts"]>["provider"]>) => {
-    if (next === provider || switching || (next === "system" && !systemVoicesAvailable)) return;
+    if (next === workspaceProvider || switching || (next === "system" && !systemVoicesAvailable)) return;
     setSwitching(true);
     setKeyDraft({ provider: null, value: "" });
     setError(null);
@@ -359,14 +361,14 @@ export function VoiceSettings({
                 key={option.value}
                 type="button"
                 role="radio"
-                aria-checked={provider === option.value}
+                aria-checked={workspaceProvider === option.value}
                 disabled={switching || !option.available}
                 title={!option.available ? t("voice.builtInPlatforms") : undefined}
                 onClick={() => setProvider(option.value)}
                 className={cn(
                   "min-w-0 rounded-lg px-2 py-1.5 text-[13px] leading-tight transition-colors disabled:opacity-50",
                   option.span,
-                  provider === option.value ? "bg-raised text-ink shadow" : "text-ink-secondary hover:text-ink",
+                  workspaceProvider === option.value ? "bg-raised text-ink shadow" : "text-ink-secondary hover:text-ink",
                 )}
               >
                 {option.label}
@@ -415,7 +417,7 @@ export function VoiceSettings({
         </div>
       )}
 
-      {!workspaceConfigurationLocked && provider === "fish" && (
+      {!workspaceConfigurationLocked && workspaceProvider === "fish" && (
         <div className="mt-4">
           <div className="mb-1.5 text-[13px] text-ink-secondary">{t("voice.fish.model")}</div>
           <Select
@@ -455,7 +457,7 @@ export function VoiceSettings({
         </p>
       )}
 
-      {!workspaceConfigurationLocked && provider === "chatterbox" && (
+      {!workspaceConfigurationLocked && workspaceProvider === "chatterbox" && (
         <div className="mt-4">
         <div className="mb-1.5 flex items-center gap-2 text-[13px] text-ink-secondary">
           <span className={cn("size-1.5 rounded-full", configured ? "bg-success" : "bg-raised-hover")} />

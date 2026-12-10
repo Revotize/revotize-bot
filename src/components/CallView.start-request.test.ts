@@ -109,6 +109,23 @@ describe("a call started from the composer's + menu", () => {
     expect(bodies[1]).not.toHaveProperty("verbatim");
   });
 
+  it("asks Gemini for a verbatim call when this bot uses its own voice, even if free talk is on", async () => {
+    const bodies: Array<Record<string, unknown>> = [];
+    const request = vi.fn(async (path: string, init?: RequestInit) => {
+      if (path === "/api/live/session") bodies.push(JSON.parse(String(init?.body)));
+      return new Promise(() => {});
+    });
+    configureLiveMedia({ request: request as never });
+    fixture.live = { provider: "gemini", freeTalk: true };
+    flushSync(() => root.render(createElement(CallTargetButton, {
+      targetId: "athena", targetName: "Athena", threadId: "thread-athena", voices: ["bf_emma"],
+      requireExplicitVoices: false, liveCapable: true, placement: "composer", fill: "#8057C8", onStart, callSpeech: "own-voice",
+    })));
+    flushSync(() => requestCallStart("athena", "live"));
+    await vi.waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).toMatchObject({ botId: "athena", verbatim: true });
+  });
+
   it("goes Live from a blank chat once the conversation it makes exists", async () => {
     render(newChatThreadId("atlas"));
     flushSync(() => requestCallStart("atlas", "live"));

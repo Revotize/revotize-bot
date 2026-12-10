@@ -11,8 +11,25 @@ import * as deepseek from "./deepseek.ts";
 import * as systemVoices from "./system-voices.ts";
 
 import * as cartesia from "./cartesia.ts";
+import type { BotTtsProvider } from "../../packages/phone-protocol/src/bot-speech.ts";
 import { voiceProviders, type VoiceProvider } from "./config.ts";
 export type { VoiceProvider } from "./config.ts";
+
+/** A bot's own TTS server. Absent follows `cfg.tts`. */
+export type TtsOverride = Pick<BotTtsProvider, "provider" | "baseUrl" | "model"> | null | undefined;
+
+export function withBotTts(cfg: AppConfig, override?: TtsOverride): AppConfig {
+  if (!override?.provider || !voiceProviders.includes(override.provider)) return cfg;
+  return {
+    ...cfg,
+    tts: {
+      ...cfg.tts,
+      provider: override.provider,
+      ...(override.baseUrl !== undefined ? { baseUrl: override.baseUrl } : {}),
+      ...(override.model !== undefined ? { model: override.model } : {}),
+    },
+  };
+}
 
 export class NoVoiceConfigured extends Error {
   // Not a parameter property: the harness runs under strip-only `node --experimental-strip-types`, which rejects one at load.
@@ -39,7 +56,8 @@ const deepseekVoice = (cfg: AppConfig, voiceId?: string) => (deepseek.isDeepSeek
  * @param cfg The application configuration.
  * @returns The resolved VoiceProvider name.
  */
-export function voiceProvider(cfg: AppConfig): VoiceProvider {
+export function voiceProvider(cfg: AppConfig, override?: TtsOverride): VoiceProvider {
+  cfg = withBotTts(cfg, override);
   const provider = cfg.tts?.provider;
   if (provider && voiceProviders.includes(provider)) return provider;
   return systemVoices.speaksWithoutPick() && !elevenLabs(cfg) ? "system" : "elevenlabs";
@@ -50,7 +68,8 @@ export function voiceProvider(cfg: AppConfig): VoiceProvider {
  * @param cfg The application configuration.
  * @returns True if provider requirements are configured.
  */
-export function providerConfigured(cfg: AppConfig): boolean {
+export function providerConfigured(cfg: AppConfig, override?: TtsOverride): boolean {
+  cfg = withBotTts(cfg, override);
   const provider = voiceProvider(cfg);
   if (provider === "gemini") return Boolean(geminiKey(cfg));
   if (provider === "cartesia") return Boolean(cfg.tts?.cartesiaKey);
@@ -68,7 +87,8 @@ export function providerConfigured(cfg: AppConfig): boolean {
  * @param cfg The application configuration.
  * @returns True if provider has both key and configured voice.
  */
-export function voiceConfigured(cfg: AppConfig): boolean {
+export function voiceConfigured(cfg: AppConfig, override?: TtsOverride): boolean {
+  cfg = withBotTts(cfg, override);
   const provider = voiceProvider(cfg);
   if (provider === "gemini") return Boolean(geminiKey(cfg) && gemini.isSupportedVoice(cfg.tts?.voice));
   if (provider === "cartesia") return Boolean(cfg.tts?.cartesiaKey && cfg.tts?.voice);
@@ -89,7 +109,8 @@ export function voiceConfigured(cfg: AppConfig): boolean {
  * @param voiceId Optional override voice ID.
  * @returns True if ready to synthesize speech.
  */
-export function voiceReady(cfg: AppConfig, voiceId?: string): boolean {
+export function voiceReady(cfg: AppConfig, voiceId?: string, override?: TtsOverride): boolean {
+  cfg = withBotTts(cfg, override);
   const provider = voiceProvider(cfg);
   if (provider === "gemini") return Boolean(geminiKey(cfg) && gemini.isSupportedVoice(voiceId || cfg.tts?.voice));
   if (provider === "cartesia") return Boolean(cfg.tts?.cartesiaKey && (voiceId || cfg.tts?.voice));
@@ -106,8 +127,8 @@ export function voiceReady(cfg: AppConfig, voiceId?: string): boolean {
 
 /** generate_speech can speak: the bot's or the app's voice is ready, or this computer has voices of its own, whose default
  * speaks when none is chosen. Voice notes stay with voiceReady alone. */
-export function speechReady(cfg: AppConfig, voiceId?: string, platform: string = process.platform): boolean {
-  return voiceReady(cfg, voiceId) || systemVoices.systemVoicesAvailable(platform);
+export function speechReady(cfg: AppConfig, voiceId?: string, platform: string = process.platform, override?: TtsOverride): boolean {
+  return voiceReady(cfg, voiceId, override) || systemVoices.systemVoicesAvailable(platform);
 }
 
 /**
@@ -161,7 +182,9 @@ export async function listVoices(
   cfg: AppConfig,
   run?: systemVoices.Runner,
   search?: fish.VoiceSearch,
+  override?: TtsOverride,
 ): Promise<elevenlabs.Voice[]> {
+  cfg = withBotTts(cfg, override);
   const provider = voiceProvider(cfg);
   if (provider === "cartesia") return cfg.tts?.cartesiaKey ? cartesia.listVoices(cfg.tts.cartesiaKey, search) : [];
   if (provider === "gemini") return geminiKey(cfg) ? gemini.listVoices() : [];
@@ -205,7 +228,8 @@ export async function addSharedVoice(cfg: AppConfig, publicOwnerId: string, voic
  * @param signal Cancels network speech requests when the listener stops playback.
  * @returns Synthesized audio buffer or stream promise.
  */
-export function speak(cfg: AppConfig, text: string, voiceId?: string, run?: systemVoices.Runner, signal?: AbortSignal) {
+export function speak(cfg: AppConfig, text: string, voiceId?: string, run?: systemVoices.Runner, signal?: AbortSignal, override?: TtsOverride) {
+  cfg = withBotTts(cfg, override);
   const provider = voiceProvider(cfg);
   if (provider === "cartesia") {
     const key = cfg.tts?.cartesiaKey;

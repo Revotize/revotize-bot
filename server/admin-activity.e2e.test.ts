@@ -10,8 +10,8 @@ import { removeTempDir, waitForExit } from "./testing/cleanup.ts";
 import { workerPort } from "./testing/worker-port.ts";
 
 const SERVER_DIR = dirname(fileURLToPath(import.meta.url));
-const PORT = workerPort(28800, 10_000);
-const BASE = `http://127.0.0.1:${PORT}`;
+let PORT = workerPort(28800, 10_000);
+let BASE = `http://127.0.0.1:${PORT}`;
 const posixOnly = describe.skipIf(process.platform === "win32");
 const BOSS = "boss@example.test";
 const ADA = "ada@example.test";
@@ -41,7 +41,8 @@ const api = async (method: string, path: string, body?: unknown, as?: string, ex
   return { status: res.status, body: parsed, text, headers: res.headers };
 };
 
-async function start() {
+async function start(attempt = 1): Promise<void> {
+  log = "";
   child = spawn(process.execPath, [join(SERVER_DIR, "index.ts")], {
     cwd: join(SERVER_DIR, ".."),
     env: {
@@ -59,7 +60,16 @@ async function start() {
       if ((await fetch(`${BASE}/api/health`)).ok) return;
     } catch {
     }
-    if (Date.now() > deadline) throw new Error(`server never came up:\n${log}`);
+    if (Date.now() > deadline) {
+      // Another process took this worker's port (EADDRINUSE): start again on a new port of this worker.
+      if (attempt < 3 && log.includes("EADDRINUSE")) {
+        await waitForExit(child, { signal: "SIGTERM" });
+        PORT = workerPort(28800, 10_000);
+        BASE = `http://127.0.0.1:${PORT}`;
+        return start(attempt + 1);
+      }
+      throw new Error(`server never came up:\n${log}`);
+    }
     await new Promise((r) => setTimeout(r, 150));
   }
 }

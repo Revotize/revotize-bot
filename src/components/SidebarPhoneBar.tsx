@@ -1,9 +1,10 @@
-import { FolderOpen, Hamburger, LayoutGrid, Puzzle, Rocket, Search, UsersRound, X, Zap } from "lucide-react";
+import { FolderOpen, Hamburger, House, LayoutGrid, Puzzle, Rocket, Search, UsersRound, X, Zap } from "lucide-react";
 
 import { useCloudFilesReady } from "@/lib/cloud-files";
 import { t } from "@/lib/i18n";
 import { useFeature } from "@/lib/use-feature";
 import { cloudMenuEnabled } from "@/lib/feature-flags";
+import { openPhoneHome } from "@/lib/phone-home";
 import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select";
 
 import { CloudRoomCard } from "./CloudRoomCard";
@@ -20,6 +21,7 @@ export function SidebarPhoneBar({ query, onQuery }: { query: string; onQuery: (q
   const filesReady = useCloudFilesReady();
   const skillBurger = useFeature("skillBurger");
   const items: SidebarMenuItem[] = [
+    { key: "home", label: t("phoneHome.menuItem"), icon: <House size={18} />, onSelect: openPhoneHome },
     {
       key: "automations",
       label: t("sidebar.nav.automations"),

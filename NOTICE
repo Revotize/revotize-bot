@@ -148,3 +148,9 @@ app manifest), an OpenRouter default model and fallback models for the
 OpenAI-compatible engine (OPENAI_COMPAT_MODEL, OPENAI_COMPAT_FALLBACK_MODELS),
 and a zero-setup default bot on the operator's chosen engine
 (OMB_DEFAULT_ENGINE).
+
+The phone Welcome, Setting up and Home screens (src/components/phone-onboarding/)
+use Plus Jakarta Sans, Copyright 2020 The Plus Jakarta Sans Project Authors
+(https://github.com/tokotype/PlusJakartaSans), used under the SIL Open Font
+License 1.1 (src/assets/fonts/plus-jakarta-sans/OFL.txt). Its mascots and
+critters are original artwork.

@@ -1,8 +1,9 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import {
-  previewBrowserSignIn, readSessionState, rememberTeamSignIn, takeBrowserSignInFromLocation, takePairingCodeFromLocation, takeInvitedEmailFromLocation,
+  previewBrowserSignIn, readSessionState, reasonWorthShowing, rememberTeamSignIn, takeBrowserSignInFromLocation, takePairingCodeFromLocation, takeInvitedEmailFromLocation,
 } from "./lib/session";
+import { phoneWidth, welcomeFirst } from "./lib/phone-onboarding";
 import { bootstrapBrand, productName } from "./lib/brand";
 import { t } from "./lib/i18n";
 import { loadPageLanguage } from "./lib/language-preference";
@@ -47,6 +48,15 @@ if (appPage) startDesktopLaunchMarks();
 const teamName = () => serverFetch("/.well-known/openmausbot/environment").then((res) => res.json() as Promise<{ label?: unknown; capabilities?: { cloudTeam?: unknown } }>)
   .then((descriptor) => (descriptor.capabilities?.cloudTeam === true && typeof descriptor.label === "string" ? descriptor.label : null), () => null);
 
+const arrived = { hash: location.hash, search: location.search };
+
+/** On a phone, the Welcome comes before the sign-in page unless that page has something to say or fill in. */
+async function phoneWelcomeFirst(signIn: React.ReactNode, reason: string | null, reasonKey?: string): Promise<React.ReactNode> {
+  if (!welcomeFirst({ phone: phoneWidth(), desktopApp: Boolean(window.ogb), ...arrived, reason, reasonKey })) return signIn;
+  const { PhoneSignIn } = await import("./components/phone-onboarding/PhoneWelcome");
+  return <PhoneSignIn signIn={signIn} />;
+}
+
 async function chooseRoot(): Promise<React.ReactNode> {
   const home = window.ogb?.home;
   await pageLanguage;
@@ -57,7 +67,7 @@ async function chooseRoot(): Promise<React.ReactNode> {
       const preview = await previewBrowserSignIn(signIn);
       return preview ? <BrowserSignInPage credential={signIn} owner={preview.owner} team={preview.team} /> : <PairPage initialCode={null} reason={t("pair.browser.signInFailed")} />;
     }
-    return <PairPage initialCode={takePairingCodeFromLocation()} initialEmail={takeInvitedEmailFromLocation()} />;
+    return phoneWelcomeFirst(<PairPage initialCode={takePairingCodeFromLocation()} initialEmail={takeInvitedEmailFromLocation()} />, null);
   }
   const session = await readSessionState();
   if (session.kind === "unauthenticated") {
@@ -74,7 +84,7 @@ async function chooseRoot(): Promise<React.ReactNode> {
         reasonKey={ended ? undefined : session.errorKey}
       />
     );
-    return home ? <SignedOutAtHome bridge={home} fallback={pair} /> : pair;
+    return home ? <SignedOutAtHome bridge={home} fallback={pair} /> : phoneWelcomeFirst(pair, reasonWorthShowing(ended ? t("pair.sessionEnded") : session.error, ended ? undefined : session.errorKey), ended ? undefined : session.errorKey);
   }
   forgetEndedSession();
   if (session.kind === "session") rememberTeamSignIn(session.teamSignIn);

@@ -84,6 +84,34 @@
       "owner": "Revotize",
       "reason": "Timing: the connector showed online before it reported reaches/version, and after removal its output lacked the removal line, in the revotize/features full-lane run 48653745324 (Dec 10); flagged as a new flake.",
       "since": "2026-12-10"
+    },
+    {
+      "file": "server/trust-controls.e2e.test.ts",
+      "test": "honors Ask every time on Full-access delegated and resumed turns without relying on wording or a draft write",
+      "owner": "Revotize",
+      "reason": "Timing: the delegated thread or its approval card did not show within the poll (pending() waits 5 s, the delegation poll 15 s) in the main CI run 48662208223 (Dec 10); GitHub flagged it as a new flake.",
+      "since": "2026-12-10"
+    },
+    {
+      "file": "server/trust-controls.e2e.test.ts",
+      "test": "retains Gmail draft limits through delegated work and the requester's resumed turn",
+      "owner": "Revotize",
+      "reason": "Timing: same pending()/delegation poll timeout as the sibling test, in the main CI run 48674100748 (Dec 10); GitHub flagged it as a new flake. Passes locally 10 of 10.",
+      "since": "2026-12-10"
+    },
+    {
+      "file": "server/cloud-computer-wake.test.ts",
+      "test": "a woken cloud computer that never answers > is deleted only by the sweep once its seven days are up, and only while it still has the name it was set aside with",
+      "owner": "Revotize",
+      "reason": "Timing on Windows: 40 s test timeout, 'fetch failed ... deletion was not confirmed' and an ENOENT on a temp boat-replacements file, in the main CI run 48662208223 (Dec 10); GitHub flagged it as a new flake.",
+      "since": "2026-12-10"
+    },
+    {
+      "file": "server/cloud-computer-wake.test.ts",
+      "test": "a woken cloud computer that never answers > is kept, with its name, when the plan has no room for a new computer beside it, and the person hears that once",
+      "owner": "Revotize",
+      "reason": "Timing on Windows: 40 s test timeout in the same shard as the sibling test, main CI run 48662208223 (Dec 10).",
+      "since": "2026-12-10"
     }
   ]
 }

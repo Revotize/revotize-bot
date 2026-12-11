@@ -3,6 +3,7 @@ import { t } from "@/lib/i18n";
 import { failedTurnCause } from "../../shared/failed-turn";
 import type { Message } from "@/state/store";
 import { isCancelledTranscriptRow } from "../../shared/client-cancel";
+import { plainPreviewText } from "../../shared/plain-preview";
 
 export interface TranscriptSnapshot {
   busy: boolean;
@@ -101,12 +102,8 @@ function isUserStop(text: string): boolean {
 }
 
 export function replySummary(text: string): string {
-  const plain = text
-    .replace(/```[\s\S]*?(```|$)/g, " ")
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/[*_`#>~|]/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
+  // A code block is not read out at all; the rest loses its markdown but keeps snake_case and file_names whole.
+  const plain = plainPreviewText(text.replace(/```[\s\S]*?(```|$)/g, "\n"));
   // ASCII stops need a following space ("1.2" stays whole); Arabic and CJK stops do not.
   const sentence = /^(.+?(?:[.!?](?=\s|$)|[؟。！？]))/u.exec(plain)?.[1] ?? plain;
   if (sentence.length <= SUMMARY_LIMIT) return sentence;

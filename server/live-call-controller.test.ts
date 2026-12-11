@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LiveCallState } from "../shared/wire.ts";
 import {
-  ATTACH_TIMEOUT_MS, CLOSE_TIMEOUT_MS, CONSENT_SETTLE_MS, DELEGATION_SETTLE_MS, FISH_ATTACH_TIMEOUT_MS, GOODBYE_MS, IDLE_CHECK_MS, PROGRESS_INTERVAL_MS,
+  ATTACH_TIMEOUT_MS, CLOSE_TIMEOUT_MS, CONSENT_SETTLE_MS, LIVE_LEASE_MS, DELEGATION_SETTLE_MS, FISH_ATTACH_TIMEOUT_MS, GOODBYE_MS, IDLE_CHECK_MS, PROGRESS_INTERVAL_MS,
   LIVE_FISH_NEEDS_APP, LIVE_ELEVENLABS_NEEDS_APP, LIVE_GEMINI_NEEDS_APP, LiveCallBusyError, LiveCallController, LiveCallSignedOutError, type LiveActivity, type LiveCallDeps, type LiveSocket,
 } from "./live-call-controller.ts";
 import { rmSync } from "node:fs";
@@ -530,6 +530,86 @@ describe("LiveCallController lifecycle", () => {
     expect(t.socket().sent.at(-1)).toMatchObject({ type: "session.close" });
     t.socket().receive({ type: "session.closed", reason: "close_requested" });
     expect(t.frames.at(-1)).toMatchObject({ status: "ended", endReason: "idle" });
+  });
+
+  describe("the client's lease", () => {
+    const startWeb = async (t: ReturnType<typeof setup>) => {
+      const result = await t.controller.start({ auth: owner, ...BOT, client: "web", sdp: "offer-sdp" });
+      t.socket().open();
+      return result;
+    };
+
+    it("ends a web call whose client stops pinging (a closed tab) as abandoned, not dropped", async () => {
+      const t = setup();
+      const { call } = await startWeb(t);
+      await vi.advanceTimersByTimeAsync(LIVE_LEASE_MS - 1);
+      expect(t.controller.current()).toMatchObject({ callId: call.callId, status: "live" });
+      await vi.advanceTimersByTimeAsync(1);
+      expect(t.socket().sent.at(-1)).toMatchObject({ type: "session.close" });
+      await vi.advanceTimersByTimeAsync(CLOSE_TIMEOUT_MS + 1);
+      expect(t.frames.at(-1)).toMatchObject({ callId: call.callId, status: "ended", endReason: "abandoned" });
+      expect(t.controller.current()).toBeNull();
+      expect(t.logs.some((line) => line.includes("call abandoned"))).toBe(true);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
+    it("keeps a pinged call up well past the lease, and ends it once the pings stop", async () => {
+      const t = setup();
+      const { call } = await startWeb(t);
+      for (let i = 0; i < 10; i += 1) {
+        await vi.advanceTimersByTimeAsync(12_000);
+        expect(t.controller.heartbeat(call.callId)).toMatchObject({ callId: call.callId, status: "live" });
+      }
+      expect(t.socket().sent.some((e) => e.type === "session.close")).toBe(false);
+      await vi.advanceTimersByTimeAsync(LIVE_LEASE_MS);
+      expect(t.socket().sent.at(-1)).toMatchObject({ type: "session.close" });
+      t.socket().receive({ type: "session.closed", reason: "close_requested" });
+      expect(t.frames.at(-1)).toMatchObject({ status: "ended", endReason: "abandoned" });
+    });
+
+    it("answers a ping for another or an ended call with null, and reading the call renews nothing", async () => {
+      const t = setup();
+      const { call } = await startWeb(t);
+      expect(t.controller.heartbeat("other")).toBeNull();
+      await vi.advanceTimersByTimeAsync(LIVE_LEASE_MS / 2);
+      t.controller.current();
+      await vi.advanceTimersByTimeAsync(LIVE_LEASE_MS / 2);
+      await vi.advanceTimersByTimeAsync(CLOSE_TIMEOUT_MS + 1);
+      expect(t.controller.current()).toBeNull();
+      expect(t.controller.heartbeat(call.callId)).toBeNull();
+    });
+
+    it("lets a relayed call's relay polls renew its lease", async () => {
+      const t = setup();
+      const { call } = await startWeb(t);
+      for (let i = 0; i < 6; i += 1) {
+        await vi.advanceTimersByTimeAsync(15_000);
+        t.controller.relayPolled("sess_1");
+        t.controller.relayPolled("another-session");
+      }
+      expect(t.controller.current()).toMatchObject({ callId: call.callId, status: "live" });
+    });
+
+    it("holds a desktop or phone client to the lease only once it has pinged (an older build never does)", async () => {
+      const t = setup();
+      const { call } = await t.start();
+      await vi.advanceTimersByTimeAsync(2 * LIVE_LEASE_MS);
+      expect(t.controller.current()).toMatchObject({ callId: call.callId, status: "live" });
+      t.controller.heartbeat(call.callId);
+      await vi.advanceTimersByTimeAsync(LIVE_LEASE_MS);
+      expect(t.socket().sent.at(-1)).toMatchObject({ type: "session.close" });
+    });
+
+    it("keeps the idle hang-up for a pinging client that says nothing", async () => {
+      const t = setup();
+      const { call } = await startWeb(t);
+      const pings = setInterval(() => t.controller.heartbeat(call.callId), 12_000);
+      await vi.advanceTimersByTimeAsync(5 * 60_000 + IDLE_CHECK_MS);
+      clearInterval(pings);
+      expect(t.socket().sent.at(-1)).toMatchObject({ type: "session.close" });
+      t.socket().receive({ type: "session.closed", reason: "close_requested" });
+      expect(t.frames.at(-1)).toMatchObject({ status: "ended", endReason: "idle" });
+    });
   });
 
   it("keeps a standby call live while paused, then applies the app idle hang-up", async () => {

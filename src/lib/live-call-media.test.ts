@@ -3,7 +3,7 @@ import { currentCall } from "./call";
 import { publishLiveFrame } from "./live-events";
 import {
   applyCaption, checkLiveSignIn, configureLiveMedia, dismissStartPrompt, endNotice, handleLiveCallKey, hangUpLiveCall, isLiveCallRunning, liveCallShortcut,
-  liveMedia, onLiveStreamConnected, onServerCall, resetLiveMedia, setLiveMuted, startLiveCall, subscribeLiveMedia, takeLiveCallAction,
+  LIVE_HEARTBEAT_MS, liveMedia, onLiveStreamConnected, onServerCall, resetLiveMedia, setLiveMuted, startLiveCall, subscribeLiveMedia, takeLiveCallAction,
 } from "./live-call-media";
 import { ApiError } from "@/state/store";
 
@@ -57,6 +57,7 @@ beforeEach(() => {
   request = vi.fn(async (path: string) => {
     if (path === "/api/live/session") return { call, transport: { type: "webrtc", sdp: "answer" } };
     if (path === "/api/live/call/end") return { call: { ...call, status: "ended", endReason: "hung-up" } };
+    if (path === "/api/live/call/heartbeat") return { call };
     throw new Error(`unexpected ${path}`);
   });
   resetLiveMedia();
@@ -566,6 +567,82 @@ describe("live call media", () => {
     await vi.waitFor(() => expect(listeners.size).toBe(2));
     await hangUpLiveCall();
     expect(listeners.size).toBe(0);
+  });
+});
+
+describe("keeping the server's lease", () => {
+  const heartbeats = () =>
+    request.mock.calls.filter(([path]) => path === "/api/live/call/heartbeat").map(([, init]) => JSON.parse(String(init.body)).callId);
+  function pageEvents() {
+    const listeners = new Set<() => void>();
+    const beacon = vi.fn((_path: string, _body: string) => true);
+    configureLiveMedia({ ...fakes(), beacon, onPageLeave: (leaving) => { listeners.add(leaving); return () => listeners.delete(leaving); } });
+    return { beacon, listeners, leave: () => { for (const listener of Array.from(listeners)) listener(); } };
+  }
+
+  it("pings with the call's id at once and every 12 s while the call runs, and stops after a hang-up", async () => {
+    vi.useFakeTimers();
+    pageEvents();
+    peer.connectionState = "connected";
+    await startLiveCall({ botId: "b1", threadId: "t1" });
+    expect(heartbeats()).toEqual(["c1"]);
+    onServerCall({ ...call, status: "live" });
+    await vi.advanceTimersByTimeAsync(3 * LIVE_HEARTBEAT_MS);
+    expect(heartbeats()).toEqual(["c1", "c1", "c1", "c1"]);
+    await hangUpLiveCall();
+    await vi.advanceTimersByTimeAsync(3 * LIVE_HEARTBEAT_MS);
+    expect(heartbeats()).toHaveLength(4);
+  });
+
+  it("stops pinging when the server ends the call", async () => {
+    vi.useFakeTimers();
+    pageEvents();
+    await startLiveCall({ botId: "b1", threadId: "t1" });
+    onServerCall({ ...call, status: "ended", endReason: "abandoned" });
+    expect(liveMedia()).toMatchObject({ phase: "ended", notice: "Call ended.", action: null });
+    await vi.advanceTimersByTimeAsync(3 * LIVE_HEARTBEAT_MS);
+    expect(heartbeats()).toHaveLength(1);
+  });
+
+  it("shows the call ended when the server no longer has it", async () => {
+    pageEvents();
+    request.mockImplementation(async (path: string) => {
+      if (path === "/api/live/session") return { call, transport: { type: "webrtc", sdp: "answer" } };
+      if (path === "/api/live/call/heartbeat") throw new ApiError("That call is not running.", 404, { error: "That call is not running." });
+      return {};
+    });
+    await startLiveCall({ botId: "b1", threadId: "t1" });
+    await vi.waitFor(() => expect(liveMedia()).toMatchObject({ phase: "ended", notice: "Call ended." }));
+    expect(track.stopped).toBe(true);
+  });
+
+  it("ends the call with a beacon when the page goes away, once, and listens no more after the call", async () => {
+    const page = pageEvents();
+    await startLiveCall({ botId: "b1", threadId: "t1" });
+    onServerCall({ ...call, status: "live" });
+    expect(page.listeners.size).toBe(1);
+    page.leave();
+    expect(page.beacon).toHaveBeenCalledWith("/api/live/call/end", JSON.stringify({ callId: "c1" }));
+    expect(endRequests()).toEqual([]);
+    await hangUpLiveCall();
+    expect(page.listeners.size).toBe(0);
+  });
+
+  it("falls back to a keepalive request when no beacon can be sent", async () => {
+    const page = pageEvents();
+    page.beacon.mockReturnValue(false);
+    await startLiveCall({ botId: "b1", threadId: "t1" });
+    page.leave();
+    expect(request).toHaveBeenCalledWith("/api/live/call/end", expect.objectContaining({ method: "POST", keepalive: true, body: JSON.stringify({ callId: "c1" }) }));
+  });
+
+  it("sends nothing as the page goes away with no call running", async () => {
+    const page = pageEvents();
+    await startLiveCall({ botId: "b1", threadId: "t1" });
+    onServerCall({ ...call, status: "ended", endReason: "hung-up" });
+    page.leave();
+    expect(page.beacon).not.toHaveBeenCalled();
+    expect(page.listeners.size).toBe(0);
   });
 });
 

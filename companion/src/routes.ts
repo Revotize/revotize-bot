@@ -218,6 +218,7 @@ const ALLOWED: ReadonlyArray<{ method: string; path: RegExp }> = [
   // key never leaves it.
   { method: "POST", path: /^\/api\/live\/session$/ },
   { method: "POST", path: /^\/api\/live\/call\/end$/ },
+  { method: "POST", path: /^\/api\/live\/call\/heartbeat$/ },
   { method: "GET", path: /^\/api\/live\/call$/ },
   { method: "PATCH", path: /^\/api\/live\/settings$/ },
   // A Gemini call the phone runs itself reports to the harness here; the harness checks the call's own session token.

@@ -11,7 +11,7 @@ import { RELAY_POLL_MS } from "../live-fish.ts";
 import { PASS, type RouteContext, type RouteHandler } from "./table.ts";
 
 export interface LiveRouteDeps {
-  calls: Pick<LiveCallController, "start" | "end" | "current" | "deviceRevoked"> & Partial<Pick<LiveCallController, "codexRefusal">>;
+  calls: Pick<LiveCallController, "start" | "end" | "current" | "deviceRevoked" | "heartbeat"> & Partial<Pick<LiveCallController, "codexRefusal" | "relayPolled">>;
   /** The companion unpaired this phone: its closed-app alerts end too. */
   deviceRevoked?: (device: string) => void;
   resolveTarget(botId: string, threadId: string | undefined): { botId: string; botName: string; threadId: string } | null;
@@ -33,6 +33,7 @@ const sessionBody = z.object({
   // The client can run a Gemini call that only hears and speaks the bot's replies with the read-aloud voice.
   verbatim: z.literal(true).optional(),
 }).strict();
+/** The end and heartbeat requests: a call's id. The end request may come as a beacon (a Blob, any content type). */
 const endBody = z.object({ callId: z.string().min(1).max(120) }).strict();
 const relayMs = z.number().finite().min(0).max(86_400_000);
 const relayEvent = z.discriminatedUnion("type", [
@@ -121,6 +122,14 @@ export function createLiveRoutes(deps: LiveRouteDeps): RouteHandler {
       return call ? json(res, 200, { call }) : json(res, 404, { error: "That call is not running." });
     }
 
+    // The calling client's lease (server/live-call-controller.ts LIVE_LEASE_MS). A GET of the call, from any tab, renews nothing.
+    if (method === "POST" && path === "/api/live/call/heartbeat") {
+      const parsed = endBody.safeParse(await bodyOf(req, readBody));
+      if (!parsed.success) return json(res, 400, { error: "The request was not valid." });
+      const call = deps.calls.heartbeat(parsed.data.callId);
+      return call ? json(res, 200, { call }) : json(res, 404, { error: "That call is not running." });
+    }
+
     if (method === "GET" && path === "/api/live/call") return json(res, 200, { call: deps.calls.current() });
 
     if (method === "POST" && path === "/api/live/relay") {
@@ -128,6 +137,8 @@ export function createLiveRoutes(deps: LiveRouteDeps): RouteHandler {
       if (!parsed.success) return json(res, 400, { error: "The call update was not valid." });
       const relay = deps.fishRelay(parsed.data.sessionId, parsed.data.token);
       if (!relay) return json(res, 404, { error: "That call is not running." });
+      // Only the client holding the relay's token polls it: it is still here.
+      deps.calls.relayPolled?.(parsed.data.sessionId);
       if (parsed.data.events?.length) relay.receive(parsed.data.events, parsed.data.from);
       return json(res, 200, await relay.poll(parsed.data.wait && !parsed.data.events?.length ? RELAY_POLL_MS : 0));
     }

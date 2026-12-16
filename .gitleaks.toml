@@ -1,0 +1,6 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Generated translation source hashes (sha256, not secrets)"
+paths = ['''(^|/)src/locales/source-hashes\.json$''']
